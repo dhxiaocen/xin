@@ -124,6 +124,22 @@ h1 {
   margin-bottom: 0;
 }
 
+/* 数据导入区 */
+.import-item {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  padding: 10px;
+  background: #f8f9fb;
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+
+.import-item .input-group {
+  margin-bottom: 0;
+  flex: 1;
+}
+
 .delete-btn {
   width: 36px;
   height: 36px;
@@ -774,6 +790,12 @@ h1 {
   font-size: 12px;
 }
 
+/* 条件不足时自动补足的号码：橙色标记 */
+.relaxed-code {
+  color: #fa8c16;
+  font-weight: 700;
+}
+
 .copy-line-btn {
   flex-shrink: 0;
   padding: 2px 6px;
@@ -1165,8 +1187,9 @@ h1 {
     </div>
     <div id="manualContent">
       <div id="manualList"></div>
-      <div class="add-btn-wrap">
-        <button class="btn btn-secondary btn-block" style="font-size:15px;" onclick="addManualItem()">＋ 新增一组 <span id="manualGroupCount" style="font-size:14px;color:#1890ff;font-weight:600;"></span></button>
+      <div class="add-btn-wrap" style="display:flex;gap:8px;align-items:stretch;">
+        <button class="btn-clear-conds" style="font-size:13px;" onclick="clearManualSources()">清空手动数据源</button>
+        <button class="btn btn-secondary" style="flex:1;font-size:15px;" onclick="addManualItem()">＋ 新增一组 <span id="manualGroupCount" style="font-size:14px;color:#1890ff;font-weight:600;"></span></button>
       </div>
     </div>
   </div>
@@ -1176,6 +1199,46 @@ h1 {
     <div class="input-group">
       <label>随机生成五码数量组（自动随机五注号码）</label>
       <input type="number" id="randomCount" min="0" max="100" value="10" inputmode="numeric" placeholder="请输入数量" oninput="updateSimilarity('group');saveConfig()">
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="result-header" onclick="toggleImportSection()" style="cursor:pointer;">
+      <div class="section-title" style="margin-bottom: 0;"><span id="importSectionArrow">▼</span> 数据导入区</div>
+    </div>
+    <div id="importContent">
+      <div style="font-size:12px;color:#999;margin-bottom:8px;">输入 6 码或 7 码（数字不能重复），自动转换为所有不同的五码组合；可新增多个数据源，重复的五码会自动去重。</div>
+      <div id="importList"></div>
+      <div class="add-btn-wrap" style="display:flex;gap:8px;align-items:stretch;">
+        <button class="btn-clear-conds" style="font-size:13px;" onclick="clearImportSources()">清空</button>
+        <button class="btn btn-secondary" style="flex:1;font-size:15px;" onclick="addImportItem()">＋ 新增一组</button>
+      </div>
+      <div id="importPreview" style="margin-top:10px;font-size:13px;color:#666;line-height:1.8;word-break:break-all;">
+        <div id="importPreviewHeader" onclick="toggleImportPreview()" style="cursor:pointer;user-select:none;">
+          <span id="importPreviewArrow">▼</span>
+          <span id="importPreviewSummary" style="color:#999;">暂无可转换的数据源</span>
+        </div>
+        <div id="importPreviewList" style="margin-top:4px;color:#555;display:none;"></div>
+      </div>
+
+      <div style="border-top:1px dashed #e5e5e5;margin:14px 0 10px;"></div>
+      <div style="font-size:13px;font-weight:600;color:#333;margin-bottom:6px;">胆码全转</div>
+      <div style="font-size:12px;color:#999;margin-bottom:8px;">输入 1~4 个不重复的数字，自动生成所有包含这些胆码的不同五码；可新增多个胆码。</div>
+      <div id="danList"></div>
+      <div class="add-btn-wrap" style="display:flex;gap:8px;align-items:stretch;">
+        <button class="btn-clear-conds" style="font-size:13px;" onclick="clearDanInputs()">清空</button>
+        <button class="btn btn-secondary" style="flex:1;font-size:15px;" onclick="addDanItem()">＋ 新增一组</button>
+      </div>
+      <div id="danPreview" style="margin-top:10px;font-size:13px;color:#666;line-height:1.8;word-break:break-all;">
+        <div id="danPreviewHeader" onclick="toggleDanPreview()" style="cursor:pointer;user-select:none;">
+          <span id="danPreviewArrow">▼</span>
+          <span id="danPreviewSummary" style="color:#999;">暂无可转换的胆码</span>
+        </div>
+        <div id="danPreviewList" style="margin-top:4px;color:#555;display:none;"></div>
+      </div>
+      <div class="copy-btn-wrap" style="margin-top:10px;">
+        <button class="btn btn-primary btn-block" onclick="importFiveCodesToManual()">一键导入到手动数据源</button>
+      </div>
     </div>
   </div>
 
@@ -1206,9 +1269,59 @@ h1 {
   </div>
 
   <div class="section">
+    <div class="result-header" onclick="toggleCondition('cond7', 'cond7Arrow')" style="cursor:pointer;">
+      <div class="section-title" style="margin-bottom: 0;"><span id="cond7Arrow">▼</span> 福体近期号码</div>
+    </div>
+    <div id="cond7">
+      <div style="font-size:12px;color:#999;margin-bottom:8px;">两组方案互斥，选择当前生效的方案。每行5个号码，最多20个。自动排除选中方案最近15个号码。</div>
+      <!-- 方案切换 -->
+      <div style="display:flex;gap:0;margin-bottom:10px;border-radius:6px;overflow:hidden;border:1px solid #d9d9d9;">
+        <label style="flex:1;cursor:pointer;text-align:center;padding:8px;font-size:13px;" id="recentTabA" onclick="switchRecentScheme('A')">
+          <input type="radio" name="recentScheme" value="A" id="recentSchemeRadioA" style="margin-right:4px;" onchange="switchRecentScheme('A')">福
+        </label>
+        <label style="flex:1;cursor:pointer;text-align:center;padding:8px;font-size:13px;border-left:1px solid #d9d9d9;" id="recentTabB" onclick="switchRecentScheme('B')">
+          <input type="radio" name="recentScheme" value="B" id="recentSchemeRadioB" style="margin-right:4px;" onchange="switchRecentScheme('B')">体
+        </label>
+      </div>
+      <!-- 方案A -->
+      <div id="recentSchemeA" style="display:block;">
+        <div style="font-size:12px;color:#1890ff;margin-bottom:6px;font-weight:600;">福</div>
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <input type="text" id="recentNumberInputA" placeholder="如：296 373 382 225 058" style="flex:1;padding:8px 10px;border:1px solid #d9d9d9;border-radius:6px;font-size:13px;-webkit-appearance:none;" onkeydown="if(event.key==='Enter'){addRecentNumbers('A');}">
+          <button class="btn btn-primary btn-sm" onclick="addRecentNumbers('A')">添加</button>
+          <button class="btn btn-default btn-sm" onclick="clearRecentNumbers('A')">清空</button>
+        </div>
+        <div id="recentNumbersListA" style="max-height:160px;overflow-y:auto;"></div>
+      </div>
+      <!-- 方案B -->
+      <div id="recentSchemeB" style="display:block;">
+        <div style="font-size:12px;color:#52c41a;margin-bottom:6px;font-weight:600;">体</div>
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <input type="text" id="recentNumberInputB" placeholder="如：296 373 382 225 058" style="flex:1;padding:8px 10px;border:1px solid #d9d9d9;border-radius:6px;font-size:13px;-webkit-appearance:none;" onkeydown="if(event.key==='Enter'){addRecentNumbers('B');}">
+          <button class="btn btn-primary btn-sm" onclick="addRecentNumbers('B')">添加</button>
+          <button class="btn btn-default btn-sm" onclick="clearRecentNumbers('B')">清空</button>
+        </div>
+        <div id="recentNumbersListB" style="max-height:160px;overflow-y:auto;"></div>
+      </div>
+      <!-- 手动录入排除近期号码 -->
+      <div style="margin-top:14px;padding:10px 12px;background:#fafafa;border:1px solid #eee;border-radius:8px;">
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#333;cursor:pointer;">
+          <input type="checkbox" id="manualExcludeRecent" onchange="onManualExcludeRecentChange()" style="width:16px;height:16px;cursor:pointer;">
+          手动录入的数据源也排除近期号码
+        </label>
+        <div id="manualExcludeRecentRow" style="display:none;margin-top:8px;align-items:center;gap:8px;font-size:13px;color:#666;">
+          排除最近
+          <input type="number" id="manualExcludeRecentCount" min="1" max="20" value="15" onchange="saveConfig()" style="width:70px;padding:6px 8px;border:1px solid #d9d9d9;border-radius:6px;font-size:14px;text-align:center;-webkit-appearance:none;">
+          期号码
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
     <div class="result-header" onclick="toggleFilterSection()" style="cursor:pointer;">
       <div class="section-title" style="margin-bottom: 0;"><span id="filterSectionArrow">▼</span> 筛选条件</div>
-      <button class="btn-clear-conds" onclick="event.stopPropagation(); clearAllConditions();">清空条件1-6</button>
+      <button class="btn-clear-conds" onclick="event.stopPropagation(); clearAllConditions();">清空条件1-7</button>
     </div>
     <div id="filterContent">
       <div class="filter-subtitle" style="cursor:pointer;user-select:none;" onclick="toggleCondition('switchContent', 'switchContentArrow')"><span><span id="switchContentArrow">▼</span> 开关设置</span></div>
@@ -1223,9 +1336,16 @@ h1 {
       <div class="switch-row">
         <span class="switch-label-text">去掉组三</span>
         <label class="toggle-switch">
-          <input type="checkbox" id="filterZuSan" onchange="saveConfig()">
+          <input type="checkbox" id="filterZuSan" onchange="onFilterZuSanChange()">
           <span class="toggle-slider"></span>
         </label>
+      </div>
+      <div id="zuSanAllowRow" style="padding:8px 0 12px 0;border-bottom:1px solid #f0f0f0;">
+        <div class="input-group" style="margin-bottom:6px;">
+          <label style="font-size:13px;">组三胆码全转（组三只能由这些数字组成）</label>
+          <input type="text" id="zuSanAllowInput" maxlength="9" inputmode="numeric" pattern="[0-9]*" placeholder="如：12345（留空不限制）" oninput="onZuSanAllowInput()" style="width:100%;padding:8px 10px;border:1px solid #e0e0e0;border-radius:6px;font-size:14px;">
+        </div>
+        <div id="zuSanAllowSummary" style="font-size:12px;color:#999;">留空表示不限制组三来源</div>
       </div>
       <div class="switch-row">
         <span class="switch-label-text">去掉豹子</span>
@@ -1317,50 +1437,10 @@ h1 {
         <div class="digit-picker" id="excludeGePicker"></div>
       </div>
 
-      <div class="filter-subtitle" style="margin-top: 16px;cursor:pointer;user-select:none;" onclick="toggleCondition('cond7', 'cond7Arrow')"><span><span id="cond7Arrow">▼</span> 条件7 近期号码</span></div>
-      <div id="cond7">
-        <div style="font-size:12px;color:#999;margin-bottom:8px;">两组方案互斥，选择当前生效的方案。每行5个号码，最多20个。自动排除选中方案最近15个号码。</div>
-        <!-- 方案切换 -->
-        <div style="display:flex;gap:0;margin-bottom:10px;border-radius:6px;overflow:hidden;border:1px solid #d9d9d9;">
-          <label style="flex:1;cursor:pointer;text-align:center;padding:8px;font-size:13px;" id="recentTabA" onclick="switchRecentScheme('A')">
-            <input type="radio" name="recentScheme" value="A" id="recentSchemeRadioA" style="margin-right:4px;" onchange="switchRecentScheme('A')">福
-          </label>
-          <label style="flex:1;cursor:pointer;text-align:center;padding:8px;font-size:13px;border-left:1px solid #d9d9d9;" id="recentTabB" onclick="switchRecentScheme('B')">
-            <input type="radio" name="recentScheme" value="B" id="recentSchemeRadioB" style="margin-right:4px;" onchange="switchRecentScheme('B')">体
-          </label>
-        </div>
-        <!-- 方案A -->
-        <div id="recentSchemeA" style="display:block;">
-          <div style="font-size:12px;color:#1890ff;margin-bottom:6px;font-weight:600;">福</div>
-          <div style="display:flex;gap:6px;margin-bottom:8px;">
-            <input type="text" id="recentNumberInputA" placeholder="如：296 373 382 225 058" style="flex:1;padding:8px 10px;border:1px solid #d9d9d9;border-radius:6px;font-size:13px;-webkit-appearance:none;" onkeydown="if(event.key==='Enter'){addRecentNumbers('A');}">
-            <button class="btn btn-primary btn-sm" onclick="addRecentNumbers('A')">添加</button>
-            <button class="btn btn-default btn-sm" onclick="clearRecentNumbers('A')">清空</button>
-          </div>
-          <div id="recentNumbersListA" style="max-height:160px;overflow-y:auto;"></div>
-        </div>
-        <!-- 方案B -->
-        <div id="recentSchemeB" style="display:block;">
-          <div style="font-size:12px;color:#52c41a;margin-bottom:6px;font-weight:600;">体</div>
-          <div style="display:flex;gap:6px;margin-bottom:8px;">
-            <input type="text" id="recentNumberInputB" placeholder="如：296 373 382 225 058" style="flex:1;padding:8px 10px;border:1px solid #d9d9d9;border-radius:6px;font-size:13px;-webkit-appearance:none;" onkeydown="if(event.key==='Enter'){addRecentNumbers('B');}">
-            <button class="btn btn-primary btn-sm" onclick="addRecentNumbers('B')">添加</button>
-            <button class="btn btn-default btn-sm" onclick="clearRecentNumbers('B')">清空</button>
-          </div>
-          <div id="recentNumbersListB" style="max-height:160px;overflow-y:auto;"></div>
-        </div>
-        <!-- 手动录入排除近期号码 -->
-        <div style="margin-top:14px;padding:10px 12px;background:#fafafa;border:1px solid #eee;border-radius:8px;">
-          <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#333;cursor:pointer;">
-            <input type="checkbox" id="manualExcludeRecent" onchange="onManualExcludeRecentChange()" style="width:16px;height:16px;cursor:pointer;">
-            手动录入的数据源也排除近期号码
-          </label>
-          <div id="manualExcludeRecentRow" style="display:none;margin-top:8px;align-items:center;gap:8px;font-size:13px;color:#666;">
-            排除最近
-            <input type="number" id="manualExcludeRecentCount" min="1" max="20" value="15" onchange="saveConfig()" style="width:70px;padding:6px 8px;border:1px solid #d9d9d9;border-radius:6px;font-size:14px;text-align:center;-webkit-appearance:none;">
-            期号码
-          </div>
-        </div>
+      <div class="filter-subtitle" style="margin-top: 16px;cursor:pointer;user-select:none;" onclick="toggleCondition('cond7Kuadu', 'cond7KuaduArrow')"><span><span id="cond7KuaduArrow">▼</span> 条件7 跨度排除</span></div>
+      <div id="cond7Kuadu">
+        <div class="digit-label">跨度值（0~9）</div>
+        <div class="digit-picker" id="kuaduPicker"></div>
       </div>
     </div>
   </div>
@@ -1524,11 +1604,12 @@ function setSelectedDigits(containerId, digits) {
   });
 }
 
-// 一键清空条件1~6（胆码、和尾、断组、容错、杀号），不影响开关设置与条件7
+// 一键清空条件1~7（胆码、和尾、断组、容错、杀号、跨度），不影响开关设置
 function clearAllConditions() {
   setSelectedDigits('danmaPicker', []);
   setSelectedDigits('danmaCountPicker', []);
   setSelectedDigits('hezhiPicker', []);
+  setSelectedDigits('kuaduPicker', []);
   setSelectedDigits('excludeBaiPicker', []);
   setSelectedDigits('excludeShiPicker', []);
   setSelectedDigits('excludeGePicker', []);
@@ -1850,6 +1931,12 @@ function quickFilterCheck(source) {
     totalCodes = Math.ceil(totalCodes * (1 - excludeRatio * 0.6));
   }
 
+  const kuaduDigits = getSelectedDigits('kuaduPicker');
+  if (kuaduDigits.length > 0) {
+    const excludeRatio = kuaduDigits.length / 10;
+    totalCodes = Math.ceil(totalCodes * (1 - excludeRatio * 0.6));
+  }
+
   // 百十个杀号影响估算
   const excludeBai = getSelectedDigits('excludeBaiPicker');
   const excludeShi = getSelectedDigits('excludeShiPicker');
@@ -1946,8 +2033,17 @@ function quickFilterCheck(source) {
 }
 
 function applyFilters(pool, isRandom, diag, relaxMode) {
+  // relaxMode 兼容旧值：'noPos'（忽略位置类）、'all'（忽略全部）
+  // 数字 1~5 为补足用的分级放宽：1 百十个位置杀号 → 2 和尾 → 3 断组 → 4 胆码 → 5 其他
+  const relaxLevel = typeof relaxMode === 'number' ? relaxMode : 0;
   const relaxAll = relaxMode === 'all';
-  const relaxPos = relaxMode === 'noPos' || relaxAll;
+  const relaxPos = relaxAll || relaxMode === 'noPos' || relaxLevel >= 1;
+  const relaxHezhi = relaxAll || relaxLevel >= 2;
+  const relaxDuanzu = relaxAll || relaxMode === 'noPos' || relaxLevel >= 3;
+  const relaxDanma = relaxAll || relaxLevel >= 4;
+  const relaxOther = relaxAll || relaxLevel >= 5;
+  // 补足阶段（relaxLevel≥1）始终去掉豹子
+  const forceNoBaozi = relaxLevel >= 1;
   const filterRandom = document.getElementById('filterRandom').checked;
   
   let result = [...pool];
@@ -1960,7 +2056,7 @@ function applyFilters(pool, isRandom, diag, relaxMode) {
 
   // 容错条件始终生效（不受filterRandom开关影响）
   const rongcuoList = getRongcuoList();
-  if (!relaxAll && rongcuoList.length > 0) {
+  if (!relaxOther && rongcuoList.length > 0) {
     result = result.filter(code => {
       for (const rc of rongcuoList) {
         if (hitRongcuo(code, rc)) return false;
@@ -1972,7 +2068,7 @@ function applyFilters(pool, isRandom, diag, relaxMode) {
 
   // 容错=02 始终生效（不受filterRandom开关影响，只影响组六号码）
   const rongcuo2List = getRongcuo2List();
-  if (!relaxAll && rongcuo2List.length > 0) {
+  if (!relaxOther && rongcuo2List.length > 0) {
     result = result.filter(code => {
       for (const rc of rongcuo2List) {
         if (hitRongcuo2(code, rc)) return false;
@@ -1991,7 +2087,7 @@ function applyFilters(pool, isRandom, diag, relaxMode) {
     mark('去掉组三');
   }
 
-  if (!relaxAll && document.getElementById('filterBaozi').checked) {
+  if (forceNoBaozi || (!relaxAll && document.getElementById('filterBaozi').checked)) {
     result = result.filter(code => !isLeopardCode(code));
     mark('去掉豹子');
   }
@@ -2006,7 +2102,7 @@ function applyFilters(pool, isRandom, diag, relaxMode) {
       duanzuList.push({ p1, p2, p3 });
     }
   }
-  if (!relaxPos && duanzuList.length > 0) {
+  if (!relaxDuanzu && duanzuList.length > 0) {
     result = result.filter(code => {
       for (const dz of duanzuList) {
         if (hitDuanzu(code, dz.p1, dz.p2, dz.p3)) return false;
@@ -2017,7 +2113,7 @@ function applyFilters(pool, isRandom, diag, relaxMode) {
   }
 
   const hezhiDigits = getSelectedDigits('hezhiPicker');
-  if (!relaxAll && hezhiDigits.length > 0) {
+  if (!relaxHezhi && hezhiDigits.length > 0) {
     result = result.filter(code => {
       const sum = parseInt(code[0]) + parseInt(code[1]) + parseInt(code[2]);
       const tail = sum % 10;
@@ -2026,10 +2122,20 @@ function applyFilters(pool, isRandom, diag, relaxMode) {
     mark('和值尾排除');
   }
 
+  const kuaduDigits = getSelectedDigits('kuaduPicker');
+  if (!relaxHezhi && kuaduDigits.length > 0) {
+    result = result.filter(code => {
+      const nums = [parseInt(code[0]), parseInt(code[1]), parseInt(code[2])];
+      const kuadu = Math.max(...nums) - Math.min(...nums);
+      return !kuaduDigits.includes(kuadu.toString());
+    });
+    mark('跨度排除');
+  }
+
   // 容错条件已在 applyFilters 中始终生效，此处不再重复
 
   const danmaDigits = getSelectedDigits('danmaPicker');
-  if (!relaxAll && danmaDigits.length > 0) {
+  if (!relaxDanma && danmaDigits.length > 0) {
     const danmaCountDigits = getSelectedDigits('danmaCountPicker').map(d => parseInt(d));
     const minCount = danmaCountDigits.length > 0 ? Math.max(...danmaCountDigits) : 1;
     result = result.filter(code => {
@@ -2161,6 +2267,331 @@ function deleteManualItem(id) {
   }
   updateManualGroupCount();
   saveConfig();
+}
+
+// 一键清空手动录入的数据源与胆码，保留一个空白行
+function clearManualSources() {
+  const list = document.getElementById('manualList');
+  if (!list) return;
+  list.innerHTML = '';
+  manualItemCount = 0;
+  addManualItem();
+  updateManualGroupCount();
+  saveConfig();
+}
+
+// ===== 数据导入区：6码/7码 → 全部不同的五码 =====
+let importItemCount = 0;
+let importPreviewExpanded = localStorage.getItem('importPreviewExpanded') !== '0';
+let danItemCount = 0;
+let danPreviewExpanded = localStorage.getItem('danPreviewExpanded') !== '0';
+
+function addImportItem() {
+  importItemCount++;
+  const id = importItemCount;
+  const list = document.getElementById('importList');
+  if (!list) return;
+  const item = document.createElement('div');
+  item.className = 'import-item';
+  item.id = 'import-' + id;
+  item.innerHTML = `
+    <div class="input-group">
+      <label>数据源（6码或7码）</label>
+      <input type="text" class="import-source-input" maxlength="7" placeholder="如：123456" inputmode="numeric" pattern="[0-9]*" oninput="previewImportCodes();saveConfig()">
+    </div>
+    <button class="delete-btn" onclick="deleteImportItem(${id})" title="删除">×</button>
+  `;
+  list.appendChild(item);
+}
+
+function deleteImportItem(id) {
+  const item = document.getElementById('import-' + id);
+  if (item) item.remove();
+  if (document.querySelectorAll('#importList .import-item').length === 0) {
+    addImportItem();
+  }
+  previewImportCodes();
+  saveConfig();
+}
+
+function clearImportSources() {
+  const list = document.getElementById('importList');
+  if (!list) return;
+  list.innerHTML = '';
+  importItemCount = 0;
+  addImportItem();
+  previewImportCodes();
+  saveConfig();
+}
+
+// 把 6/7 码拆成全部不同的五码组合（按数字升序）
+function buildFiveCodeCombos(sources) {
+  const all = [];
+  const seen = new Set();
+  for (const raw of sources) {
+    const digits = raw.split('').sort();
+    const n = digits.length;
+    const pick = [];
+    (function dfs(start) {
+      if (pick.length === 5) {
+        const code = pick.join('');
+        if (!seen.has(code)) {
+          seen.add(code);
+          all.push(code);
+        }
+        return;
+      }
+      for (let i = start; i < n; i++) {
+        pick.push(digits[i]);
+        dfs(i + 1);
+        pick.pop();
+      }
+    })(0);
+  }
+  all.sort();
+  return all;
+}
+
+// 收集并校验导入数据源（allowEmpty 为 true 时允许全空，用于合并导入）
+function collectImportSources(allowEmpty) {
+  const inputs = Array.from(document.querySelectorAll('.import-source-input'));
+  const sources = [];
+  for (let i = 0; i < inputs.length; i++) {
+    const raw = inputs[i].value.trim().replace(/\s+/g, '');
+    if (raw === '') continue;
+    if (!/^\d{6,7}$/.test(raw)) {
+      return { ok: false, error: '第 ' + (i + 1) + ' 行请输入 6 位或 7 位数字' };
+    }
+    if (new Set(raw.split('')).size !== raw.length) {
+      return { ok: false, error: '第 ' + (i + 1) + ' 行有重复数字，请重新输入' };
+    }
+    sources.push(raw);
+  }
+  if (sources.length === 0) {
+    if (allowEmpty) return { ok: true, sources: [] };
+    return { ok: false, error: '请先输入 6 码或 7 码数据源' };
+  }
+  return { ok: true, sources: sources };
+}
+
+// 实时预览转换结果（可折叠）
+function previewImportCodes() {
+  const summary = document.getElementById('importPreviewSummary');
+  const listEl = document.getElementById('importPreviewList');
+  const arrow = document.getElementById('importPreviewArrow');
+  if (!summary || !listEl) return;
+  if (arrow) arrow.textContent = importPreviewExpanded ? '▼' : '▶';
+
+  const collected = collectImportSources();
+  if (!collected.ok) {
+    const isEmpty = collected.error.indexOf('请先输入') === 0;
+    summary.style.color = isEmpty ? '#999' : '#e74c3c';
+    summary.textContent = isEmpty ? '暂无可转换的数据源' : collected.error;
+    listEl.style.display = 'none';
+    return;
+  }
+  const combos = buildFiveCodeCombos(collected.sources);
+  summary.style.color = '#666';
+  summary.textContent = '共 ' + collected.sources.length + ' 个数据源，转换得到 ' + combos.length + ' 组五码';
+  listEl.textContent = '：' + combos.join('、');
+  listEl.style.display = importPreviewExpanded ? 'block' : 'none';
+}
+
+// 折叠/展开预览明细
+function toggleImportPreview() {
+  importPreviewExpanded = !importPreviewExpanded;
+  localStorage.setItem('importPreviewExpanded', importPreviewExpanded ? '1' : '0');
+  previewImportCodes();
+}
+
+// ===== 胆码全转：1~4 个胆码 → 所有包含胆码的五码 =====
+function addDanItem(value) {
+  danItemCount++;
+  const id = danItemCount;
+  const list = document.getElementById('danList');
+  if (!list) return;
+  const item = document.createElement('div');
+  item.className = 'import-item';
+  item.id = 'dan-' + id;
+  item.innerHTML = `
+    <div class="input-group">
+      <label>胆码（1~4位）</label>
+      <input type="text" class="dan-source-input" maxlength="4" placeholder="如：1234" inputmode="numeric" pattern="[0-9]*" oninput="previewDanCodes();saveConfig()">
+    </div>
+    <button class="delete-btn" onclick="deleteDanItem(${id})" title="删除">×</button>
+  `;
+  list.appendChild(item);
+  if (value !== undefined) item.querySelector('.dan-source-input').value = value;
+}
+
+function deleteDanItem(id) {
+  const item = document.getElementById('dan-' + id);
+  if (item) item.remove();
+  if (document.querySelectorAll('#danList .import-item').length === 0) {
+    addDanItem();
+  }
+  previewDanCodes();
+  saveConfig();
+}
+
+function clearDanInputs() {
+  const list = document.getElementById('danList');
+  if (!list) return;
+  list.innerHTML = '';
+  danItemCount = 0;
+  addDanItem();
+  previewDanCodes();
+  saveConfig();
+}
+
+// 收集并校验胆码（allowEmpty 为 true 时允许全空，用于合并导入）
+function collectDanSources(allowEmpty) {
+  const inputs = Array.from(document.querySelectorAll('.dan-source-input'));
+  const dans = [];
+  for (let i = 0; i < inputs.length; i++) {
+    const raw = inputs[i].value.trim().replace(/\s+/g, '');
+    if (raw === '') continue;
+    if (!/^\d{1,4}$/.test(raw)) {
+      return { ok: false, error: '胆码第 ' + (i + 1) + ' 行请输入 1~4 位数字' };
+    }
+    if (new Set(raw.split('')).size !== raw.length) {
+      return { ok: false, error: '胆码第 ' + (i + 1) + ' 行有重复数字，请重新输入' };
+    }
+    dans.push(raw);
+  }
+  if (dans.length === 0) {
+    if (allowEmpty) return { ok: true, sources: [] };
+    return { ok: false, error: '请先输入胆码' };
+  }
+  return { ok: true, sources: dans };
+}
+
+// 生成所有包含胆码的不同五码（升序）
+function buildDanFiveCodes(dans) {
+  const all = [];
+  const seen = new Set();
+  for (const raw of dans) {
+    const must = raw.split('').sort();
+    const rest = '0123456789'.split('').filter(d => must.indexOf(d) === -1);
+    const need = 5 - must.length;
+    const pick = [];
+    (function dfs(start) {
+      if (pick.length === need) {
+        const code = must.concat(pick).sort().join('');
+        if (!seen.has(code)) {
+          seen.add(code);
+          all.push(code);
+        }
+        return;
+      }
+      for (let i = start; i < rest.length; i++) {
+        pick.push(rest[i]);
+        dfs(i + 1);
+        pick.pop();
+      }
+    })(0);
+  }
+  all.sort();
+  return all;
+}
+
+// 实时预览胆码转换结果（可折叠）
+function previewDanCodes() {
+  const summary = document.getElementById('danPreviewSummary');
+  const listEl = document.getElementById('danPreviewList');
+  const arrow = document.getElementById('danPreviewArrow');
+  if (!summary || !listEl) return;
+  if (arrow) arrow.textContent = danPreviewExpanded ? '▼' : '▶';
+
+  const collected = collectDanSources();
+  if (!collected.ok) {
+    const isEmpty = collected.error.indexOf('请先输入') === 0;
+    summary.style.color = isEmpty ? '#999' : '#e74c3c';
+    summary.textContent = isEmpty ? '暂无可转换的胆码' : collected.error;
+    listEl.style.display = 'none';
+    return;
+  }
+  const combos = buildDanFiveCodes(collected.sources);
+  summary.style.color = '#666';
+  summary.textContent = '共 ' + collected.sources.length + ' 个胆码，转换得到 ' + combos.length + ' 组五码';
+  listEl.textContent = '：' + combos.join('、');
+  listEl.style.display = danPreviewExpanded ? 'block' : 'none';
+}
+
+function toggleDanPreview() {
+  danPreviewExpanded = !danPreviewExpanded;
+  localStorage.setItem('danPreviewExpanded', danPreviewExpanded ? '1' : '0');
+  previewDanCodes();
+}
+
+// 一键追加导入到手动录入数据源（6/7码 + 胆码合并去重）
+function importFiveCodesToManual() {
+  const srcRes = collectImportSources(true);
+  if (!srcRes.ok) {
+    alert(srcRes.error);
+    return;
+  }
+  const danRes = collectDanSources(true);
+  if (!danRes.ok) {
+    alert(danRes.error);
+    return;
+  }
+  if (srcRes.sources.length === 0 && danRes.sources.length === 0) {
+    alert('请先输入 6/7 码数据源或胆码');
+    return;
+  }
+
+  const combos = [];
+  const seen = new Set();
+  for (const code of buildFiveCodeCombos(srcRes.sources)) {
+    if (!seen.has(code)) {
+      seen.add(code);
+      combos.push(code);
+    }
+  }
+  for (const code of buildDanFiveCodes(danRes.sources)) {
+    if (!seen.has(code)) {
+      seen.add(code);
+      combos.push(code);
+    }
+  }
+  if (combos.length === 0) {
+    alert('没有可导入的五码');
+    return;
+  }
+
+  // 先复用已有的空白行，再追加新行
+  const emptyInputs = Array.from(document.querySelectorAll('#manualList .manual-item .source-input'))
+    .filter(inp => inp.value.trim() === '');
+  let emptyIdx = 0;
+
+  for (const code of combos) {
+    let input = null;
+    if (emptyIdx < emptyInputs.length) {
+      input = emptyInputs[emptyIdx++];
+    } else {
+      addManualItem();
+      const items = document.querySelectorAll('#manualList .manual-item');
+      input = items[items.length - 1].querySelector('.source-input');
+    }
+    input.value = code;
+  }
+
+  // 移除导入后仍为空的行（至少保留一行）
+  document.querySelectorAll('#manualList .manual-item').forEach(item => {
+    if (item.querySelector('.source-input').value.trim() === '') {
+      item.remove();
+    }
+  });
+  if (document.querySelectorAll('#manualList .manual-item').length === 0) {
+    addManualItem();
+  }
+
+  updateManualGroupCount();
+  updateSimilarity('group');
+  updateSimilarity('straight');
+  saveConfig();
+  alert('已导入 ' + combos.length + ' 组五码到手动数据源');
 }
 
 function updateSliderValue(type) {
@@ -2384,11 +2815,103 @@ function getGroupKey(code) {
   return code.split('').sort().join('');
 }
 
+// ===== 组三占比控制 =====
+// 全部结果中组三最多占 15%（按总注数算），每组最多 2 注
+const ZUSAN_RATIO_LIMIT = 0.15;
+const ZUSAN_PER_GROUP_LIMIT = 2;
+
+// 组三胆码全转：把输入的数字展开成所有可能的组三直选号码
+function buildZuSanCodes(digits) {
+  const arr = [...new Set(digits)].sort();
+  const out = new Set();
+  for (const a of arr) {
+    for (const b of arr) {
+      if (a === b) continue;
+      out.add(a + a + b);
+      out.add(a + b + a);
+      out.add(b + a + a);
+    }
+  }
+  return Array.from(out).sort();
+}
+
+function parseZuSanAllowDigits() {
+  const inp = document.getElementById('zuSanAllowInput');
+  if (!inp) return { state: 'empty', digits: [], codes: [] };
+  const raw = inp.value.trim();
+  if (raw === '') return { state: 'empty', digits: [], codes: [] };
+  if (!/^\d+$/.test(raw)) return { state: 'invalid', digits: [], codes: [] };
+  const digits = raw.split('');
+  if (new Set(digits).size !== digits.length) return { state: 'duplicate', digits: [], codes: [] };
+  if (digits.length < 2) return { state: 'toosmall', digits: digits, codes: [] };
+  return { state: 'ok', digits: digits, codes: buildZuSanCodes(digits) };
+}
+
+// 当前生效的组三白名单；null 表示不限制，空 Set 表示不允许任何组三
+function getZuSanAllowSet() {
+  const chk = document.getElementById('filterZuSan');
+  if (chk && chk.checked) return null;
+  const parsed = parseZuSanAllowDigits();
+  if (parsed.state === 'empty' || parsed.state === 'invalid' || parsed.state === 'duplicate') return null;
+  if (parsed.state === 'toosmall') return new Set();
+  return new Set(parsed.codes);
+}
+
+function updateZuSanAllowUI() {
+  const summary = document.getElementById('zuSanAllowSummary');
+  if (!summary) return;
+  const parsed = parseZuSanAllowDigits();
+  if (parsed.state === 'empty') {
+    summary.textContent = '留空表示不限制组三来源';
+    summary.style.color = '#999';
+  } else if (parsed.state === 'invalid') {
+    summary.textContent = '只能输入数字';
+    summary.style.color = '#e74c3c';
+  } else if (parsed.state === 'duplicate') {
+    summary.textContent = '数字不能重复';
+    summary.style.color = '#e74c3c';
+  } else if (parsed.state === 'toosmall') {
+    summary.textContent = '只有 1 个数字，无法组成组三，将不会生成组三';
+    summary.style.color = '#e74c3c';
+  } else {
+    const groupCount = new Set(parsed.codes.map(getGroupKey)).size;
+    summary.textContent = '共 ' + groupCount + ' 组组三、' + parsed.codes.length + ' 注直选，生成时组三只能从这里选';
+    summary.style.color = '#27ae60';
+  }
+}
+
+function onZuSanAllowInput() {
+  const inp = document.getElementById('zuSanAllowInput');
+  if (!inp) return;
+  const cleaned = inp.value.replace(/\D/g, '').slice(0, 9);
+  if (cleaned !== inp.value) inp.value = cleaned;
+  updateZuSanAllowUI();
+  saveConfig();
+}
+
+function updateZuSanAllowVisibility() {
+  const chk = document.getElementById('filterZuSan');
+  const row = document.getElementById('zuSanAllowRow');
+  if (!chk || !row) return;
+  row.style.display = chk.checked ? 'none' : 'block';
+}
+
+function onFilterZuSanChange() {
+  updateZuSanAllowVisibility();
+  saveConfig();
+}
+
 function generateNumberPool(source, dan, isRandom = false, relaxMode) {
   let allCodes = generateAll3DigitCodes(source);
 
   // 先筛选：保留全部排列参与筛选，避免组选去重时误杀合法排列
   allCodes = applyFilters(allCodes, isRandom, undefined, relaxMode);
+
+  // 组三白名单：组三只能从「组三胆码全转」的结果中选
+  const zuSanAllow = getZuSanAllowSet();
+  if (zuSanAllow) {
+    allCodes = allCodes.filter(code => !isZuSanCode(code) || zuSanAllow.has(code));
+  }
 
   if (dan !== '') {
     allCodes = allCodes.filter(code => code.includes(dan));
@@ -2479,7 +3002,7 @@ function isDuplicateInGroup(candidate, existingNotes) {
   return false;
 }
 
-function generateNotesFromPool(pool, noteCount, posVariantFilter) {
+function generateNotesFromPool(pool, noteCount, posVariantFilter, zuSanLimits) {
   if (pool.length === 0) return [];
   if (!posVariantFilter) posVariantFilter = buildPosVariantFilter();
 
@@ -2489,24 +3012,47 @@ function generateNotesFromPool(pool, noteCount, posVariantFilter) {
   // 3. 组选去重（同组号码不能重复）
   const picked = [];
   const usedKeys = new Set();
+  let zsPicked = 0;
+
+  const canPick = (code) => {
+    if (!zuSanLimits) return true;
+    if (!isZuSanCode(code)) return true;
+    if (zsPicked >= ZUSAN_PER_GROUP_LIMIT) return false;
+    return zuSanLimits.remaining > 0;
+  };
+  const commit = (code) => {
+    picked.push(code);
+    usedKeys.add(getGroupKey(code));
+    if (zuSanLimits && isZuSanCode(code)) {
+      zsPicked++;
+      zuSanLimits.remaining--;
+    }
+  };
 
   // 候选池（副本，会从中移除已选号码）
   let candidates = pool.filter(code => !usedKeys.has(getGroupKey(code)));
 
-  // 第一注：纯随机
+  // 第一注：纯随机（受组三额度约束）
   if (candidates.length > 0) {
-    const firstIdx = Math.floor(Math.random() * candidates.length);
-    const firstCode = candidates[firstIdx];
-    picked.push(firstCode);
-    usedKeys.add(getGroupKey(firstCode));
-    candidates.splice(firstIdx, 1);
+    const eligible = candidates.filter(canPick);
+    const src = eligible.length > 0 ? eligible : candidates;
+    const firstCode = src[Math.floor(Math.random() * src.length)];
+    commit(firstCode);
+    candidates = candidates.filter(c => c !== firstCode);
   }
 
   // 后续注数：加权随机选号
   while (picked.length < noteCount && candidates.length > 0) {
-    const weights = candidates.map(code => {
+    const eligibleIdx = [];
+    for (let i = 0; i < candidates.length; i++) {
+      if (canPick(candidates[i])) eligibleIdx.push(i);
+    }
+    if (eligibleIdx.length === 0) break;
+
+    const weights = eligibleIdx.map(i => {
+      const code = candidates[i];
       let w = 1;
-      for ( const p of picked) {
+      for (const p of picked) {
         if (code[0] === p[0]) w += 5;
         if (code[1] === p[1]) w += 5;
         if (code[2] === p[2]) w += 5;
@@ -2516,16 +3062,15 @@ function generateNotesFromPool(pool, noteCount, posVariantFilter) {
 
     const totalW = weights.reduce((a, b) => a + b, 0);
     let r = Math.random() * totalW;
-    let pos = 0;
-    for (let i = 0; i < weights.length; i++) {
-      r -= weights[i];
-      if (r <= 0) { pos = i; break; }
+    let chosenPos = eligibleIdx[0];
+    for (let k = 0; k < eligibleIdx.length; k++) {
+      r -= weights[k];
+      if (r <= 0) { chosenPos = eligibleIdx[k]; break; }
     }
 
-    const chosen = candidates[pos];
-    picked.push(chosen);
-    usedKeys.add(getGroupKey(chosen));
-    candidates.splice(pos, 1);
+    const chosen = candidates[chosenPos];
+    commit(chosen);
+    candidates.splice(chosenPos, 1);
   }
 
   // 链式排号（位置优先），与手动录入五注统一效果
@@ -2536,6 +3081,10 @@ function generateFormat3Results() {
   const fourCount = parseInt(document.getElementById('fmt3FourCount').value) || 0;
   const threeCount = parseInt(document.getElementById('fmt3ThreeCount').value) || 0;
   const twoCount = parseInt(document.getElementById('fmt3TwoCount').value) || 0;
+
+  // 四/三/两注批次共用的组三额度：这些注数合计最多 15%
+  const extraNotesTotal = fourCount * 4 + threeCount * 3 + twoCount * 2;
+  const extraZsBudget = { remaining: Math.floor(extraNotesTotal * ZUSAN_RATIO_LIMIT) };
   const posVariantFilter = buildPosVariantFilter();
 
   // 收集手动录入项
@@ -2674,37 +3223,13 @@ function generateFormat3Results() {
 
       shuffle(validCandidates);
 
-      if (validCandidates.length === 0) {
-        alert('当前筛选条件下没有任何五码能生成5注以上号码，请放宽筛选条件');
-        return null;
-      }
-
       // 组间相似度控制：已生成的五码源码列表
       const generatedSources = [];
 
       for (let i = 0; i < wumaCount; i++) {
-        if (validCandidates.length === 0) {
-          // 候选不足，用随机生成补充
-          let found = false;
-          for (let attempt = 0; attempt < 200; attempt++) {
-            const candidate = generateRandom5DigitsRongcuo();
-            // 近期号码排除
-            if (!sourcePassesRecentFilter(candidate)) continue;
-            // 组间相似度控制
-            if (sourceTooSimilar(candidate, generatedSources)) continue;
-            const pool = generateNumberPool(candidate, '', false);
-            if (pool.length >= 5) {
-              allList.push({ source: candidate, dan: '', isRandom: true, _pool: pool });
-              generatedSources.push(candidate);
-              found = true;
-              break;
-            }
-          }
-          if (!found) {
-            alert('候选五码不足，已生成 ' + allList.length + ' 组（请求 ' + wumaCount + ' 组），请放宽筛选条件');
-            break;
-          }
-        } else {
+        let added = false;
+
+        if (validCandidates.length > 0) {
           // 从候选中找一个不与已有组太相似的
           let picked = null;
           for (let attempt = 0; attempt < validCandidates.length; attempt++) {
@@ -2722,7 +3247,43 @@ function generateFormat3Results() {
           if (picked) {
             allList.push({ source: picked.source, dan: '', isRandom: true, _pool: picked.pool });
             generatedSources.push(picked.source);
+            added = true;
           }
+        }
+
+        // 候选不足，先用严格条件随机补充
+        if (!added) {
+          for (let attempt = 0; attempt < 200; attempt++) {
+            const candidate = generateRandom5DigitsRongcuo();
+            // 近期号码排除
+            if (!sourcePassesRecentFilter(candidate)) continue;
+            // 组间相似度控制
+            if (sourceTooSimilar(candidate, generatedSources)) continue;
+            const pool = generateNumberPool(candidate, '', false);
+            if (pool.length >= 5) {
+              allList.push({ source: candidate, dan: '', isRandom: true, _pool: pool });
+              generatedSources.push(candidate);
+              added = true;
+              break;
+            }
+          }
+        }
+
+        // 条件过严仍不足：逐级放宽补足（补足组整体标记为放宽）
+        if (!added) {
+          const relaxed = pickRelaxedFiveCode(5, generatedSources);
+          if (!relaxed) {
+            alert('自动补足失败，请检查筛选条件');
+            break;
+          }
+          allList.push({
+            source: relaxed.source,
+            dan: '',
+            isRandom: true,
+            _pool: relaxed.pool,
+            _relaxedAll: true
+          });
+          generatedSources.push(relaxed.source);
         }
       }
 
@@ -2748,6 +3309,7 @@ function generateFormat3Results() {
         codes: item.codes,
         displayDanma: item.displayDanma || '',
         isRandom: true,
+        relaxedKeys: item.relaxedKeys || null,
         text: qihao + '期：五码：' + sortedSource + '\n精选五注： ' + item.codes.join(' ')
       });
       }
@@ -2795,43 +3357,62 @@ function generateFormat3Results() {
   }
 
   // 池不足时放宽筛选，补齐到指定注数（仅用于格式三的四注/三注/两注）
-  function fillNotesToCount(source, notes, noteCount) {
+  function fillNotesToCount(source, notes, noteCount, zuSanBudget) {
     if (notes.length >= noteCount) return notes;
 
     const usedKeys = new Set(notes.map(n => getGroupKey(n)));
+    const groupZsCount = () => notes.filter(n => isZuSanCode(n)).length;
 
     const tryFill = (codes) => {
-      const candidates = codes.filter(c => !usedKeys.has(getGroupKey(c)));
+      const candidates = codes.filter(c => {
+        if (usedKeys.has(getGroupKey(c))) return false;
+        if (!zuSanBudget || !isZuSanCode(c)) return true;
+        if (groupZsCount() >= ZUSAN_PER_GROUP_LIMIT) return false;
+        return zuSanBudget.remaining > 0;
+      });
       while (notes.length < noteCount && candidates.length > 0) {
         const idx = Math.floor(Math.random() * candidates.length);
         const code = candidates[idx];
         notes.push(code);
         usedKeys.add(getGroupKey(code));
+        if (zuSanBudget && isZuSanCode(code)) zuSanBudget.remaining--;
         candidates.splice(idx, 1);
       }
     };
 
-    // 逐级放宽：先忽略位置类条件，再忽略全部条件
-    for (const mode of ['noPos', 'all']) {
+    // 逐级放宽：1 位置杀号 → 2 和尾 → 3 断组 → 4 胆码 → 5 其他（补足阶段始终去豹子）
+    for (let level = 1; level <= 5; level++) {
       if (notes.length >= noteCount) break;
-      tryFill(generateNumberPool(source, '', false, mode));
+      tryFill(generateNumberPool(source, '', false, level));
     }
 
-    // 仍不足：直接用源码的全部排列（忽略所有条件）
+    // 仍不足：直接用源码的全部排列（忽略所有条件，但去掉豹子，且遵守组三白名单）
     if (notes.length < noteCount) {
-      tryFill(generateAll3DigitCodes(source));
+      const zsAllow = getZuSanAllowSet();
+      let fallbackCodes = generateAll3DigitCodes(source).filter(c => !isLeopardCode(c));
+      if (zsAllow) {
+        fallbackCodes = fallbackCodes.filter(c => !isZuSanCode(c) || zsAllow.has(c));
+      }
+      tryFill(fallbackCodes);
     }
     return notes;
   }
 
-  if (fourCount > 0 || threeCount > 0 || twoCount > 0) {
-    // 检查是否有可用的源码
-    // 预检只判断是否存在可用源码，用最低门槛（2注）；各类型生成时用自己的门槛，不足部分由 fillNotesToCount 补齐
-    const testSource = generateQualifiedSource(undefined, 2);
-    if (!testSource) {
-      alert('当前筛选条件下号码池为空，请放宽筛选条件');
-      return null;
+  // 严格条件生成一组号码，并标记其中被放宽补齐的注（组选键）
+  function buildStrictGroupData(candidate, noteCount) {
+    const baseNotes = generateNotesFromPool(candidate.pool, noteCount, posVariantFilter, extraZsBudget);
+    const filledNotes = fillNotesToCount(candidate.source, baseNotes, noteCount, extraZsBudget);
+    const baseKeys = new Set(baseNotes.map(n => getGroupKey(n)));
+    const relaxedKeys = [];
+    for (const n of filledNotes) {
+      const k = getGroupKey(n);
+      if (!baseKeys.has(k) && relaxedKeys.indexOf(k) === -1) relaxedKeys.push(k);
     }
+    return {
+      ...candidate,
+      notes: arrangeByChain(filledNotes, null, posVariantFilter),
+      relaxedKeys: relaxedKeys.length > 0 ? relaxedKeys : null
+    };
   }
 
   // 四注组间相似度控制
@@ -2843,10 +3424,10 @@ function generateFormat3Results() {
       for (let attempt = 0; attempt < 50; attempt++) {
         const candidate = generateQualifiedSource(generatedSources, 4);
         if (!candidate) continue;
-        const baseNotes = generateNotesFromPool(candidate.pool, 4, posVariantFilter);
+        const baseNotes = generateNotesFromPool(candidate.pool, 4, posVariantFilter, { remaining: extraZsBudget.remaining });
         // 组间号码相似度检查：只用池内正常选出的注判定，补齐的注不参与否决
         if (!notesTooSimilar(baseNotes, generatedGroups, 2)) {
-          sourceData = { ...candidate, notes: arrangeByChain(fillNotesToCount(candidate.source, baseNotes, 4), null, posVariantFilter) };
+          sourceData = buildStrictGroupData(candidate, 4);
           break;
         }
       }
@@ -2854,16 +3435,28 @@ function generateFormat3Results() {
       if (!sourceData) {
         const candidate = generateQualifiedSource(generatedSources, 4);
         if (candidate) {
-          sourceData = { ...candidate, notes: arrangeByChain(fillNotesToCount(candidate.source, generateNotesFromPool(candidate.pool, 4, posVariantFilter), 4), null, posVariantFilter) };
+          sourceData = buildStrictGroupData(candidate, 4);
         }
       }
-      if (!sourceData) continue;
+      // 条件过严导致数量不足：逐级放宽补足
+      if (!sourceData) {
+        const g = generateRelaxedNotesGroup(4, generatedSources, generatedGroups, extraZsBudget);
+        if (g) {
+          sourceData = { source: g.source, notes: g.notes, relaxedKeys: computeRelaxedKeys(g.source, g.notes) };
+        }
+      }
+      if (!sourceData) {
+        alert('自动补足失败，请检查筛选条件');
+        break;
+      }
       generatedSources.push(sourceData.source);
       generatedGroups.push(sourceData.notes);
       results.push({
         serial: serial++,
         type: 'four',
         typeName: '四注',
+        codes: sourceData.notes,
+        relaxedKeys: sourceData.relaxedKeys || null,
         text: qihao + '期：' + sourceData.notes.join(' ')
       });
     }
@@ -2878,26 +3471,38 @@ function generateFormat3Results() {
       for (let attempt = 0; attempt < 50; attempt++) {
         const candidate = generateQualifiedSource(generatedSources, 3);
         if (!candidate) continue;
-        const baseNotes = generateNotesFromPool(candidate.pool, 3, posVariantFilter);
+        const baseNotes = generateNotesFromPool(candidate.pool, 3, posVariantFilter, { remaining: extraZsBudget.remaining });
         // 补齐的注不参与相似度否决
         if (!notesTooSimilar(baseNotes, generatedGroups, 2)) {
-          sourceData = { ...candidate, notes: arrangeByChain(fillNotesToCount(candidate.source, baseNotes, 3), null, posVariantFilter) };
+          sourceData = buildStrictGroupData(candidate, 3);
           break;
         }
       }
       if (!sourceData) {
         const candidate = generateQualifiedSource(generatedSources, 3);
         if (candidate) {
-          sourceData = { ...candidate, notes: arrangeByChain(fillNotesToCount(candidate.source, generateNotesFromPool(candidate.pool, 3, posVariantFilter), 3), null, posVariantFilter) };
+          sourceData = buildStrictGroupData(candidate, 3);
         }
       }
-      if (!sourceData) continue;
+      // 条件过严导致数量不足：逐级放宽补足
+      if (!sourceData) {
+        const g = generateRelaxedNotesGroup(3, generatedSources, generatedGroups, extraZsBudget);
+        if (g) {
+          sourceData = { source: g.source, notes: g.notes, relaxedKeys: computeRelaxedKeys(g.source, g.notes) };
+        }
+      }
+      if (!sourceData) {
+        alert('自动补足失败，请检查筛选条件');
+        break;
+      }
       generatedSources.push(sourceData.source);
       generatedGroups.push(sourceData.notes);
       results.push({
         serial: serial++,
         type: 'three',
         typeName: '三注',
+        codes: sourceData.notes,
+        relaxedKeys: sourceData.relaxedKeys || null,
         text: qihao + '期：' + sourceData.notes.join(' ')
       });
     }
@@ -2912,26 +3517,38 @@ function generateFormat3Results() {
       for (let attempt = 0; attempt < 50; attempt++) {
         const candidate = generateQualifiedSource(generatedSources, 2);
         if (!candidate) continue;
-        const baseNotes = generateNotesFromPool(candidate.pool, 2, posVariantFilter);
+        const baseNotes = generateNotesFromPool(candidate.pool, 2, posVariantFilter, { remaining: extraZsBudget.remaining });
         // 两注只有2注，阈值取2：两注全部重复才算太相似（原为1，过严）
         if (!notesTooSimilar(baseNotes, generatedGroups, 2)) {
-          sourceData = { ...candidate, notes: arrangeByChain(fillNotesToCount(candidate.source, baseNotes, 2), null, posVariantFilter) };
+          sourceData = buildStrictGroupData(candidate, 2);
           break;
         }
       }
       if (!sourceData) {
         const candidate = generateQualifiedSource(generatedSources, 2);
         if (candidate) {
-          sourceData = { ...candidate, notes: arrangeByChain(fillNotesToCount(candidate.source, generateNotesFromPool(candidate.pool, 2, posVariantFilter), 2), null, posVariantFilter) };
+          sourceData = buildStrictGroupData(candidate, 2);
         }
       }
-      if (!sourceData) continue;
+      // 条件过严导致数量不足：逐级放宽补足
+      if (!sourceData) {
+        const g = generateRelaxedNotesGroup(2, generatedSources, generatedGroups, extraZsBudget);
+        if (g) {
+          sourceData = { source: g.source, notes: g.notes, relaxedKeys: computeRelaxedKeys(g.source, g.notes) };
+        }
+      }
+      if (!sourceData) {
+        alert('自动补足失败，请检查筛选条件');
+        break;
+      }
       generatedSources.push(sourceData.source);
       generatedGroups.push(sourceData.notes);
       results.push({
         serial: serial++,
         type: 'two',
         typeName: '两注',
+        codes: sourceData.notes,
+        relaxedKeys: sourceData.relaxedKeys || null,
         text: qihao + '期：' + sourceData.notes.join(' ')
       });
     }
@@ -3064,43 +3681,36 @@ function generateAllResults() {
     }
 
     shuffle(validCandidates);
-
-    if (validCandidates.length === 0) {
-      alert('当前筛选条件下没有任何五码能生成5注以上号码，请放宽筛选条件');
-      return;
-    }
   }
 
   // 组间相似度控制：已生成的五码源码列表
   const generatedSourcesFmt12 = [];
 
-  // 从候选五码中随机挑选，检查组间相似度
+  // 从候选五码中随机挑选，检查组间相似度；数量不足时自动逐级放宽补足
   for (let i = 0; i < randomCount; i++) {
-    let picked = null;
+    let added = false;
 
-    if (filterRandom) {
-      if (validCandidates.length > 0) {
-        // 尝试找一个不与已有组太相似的
-        for (let attempt = 0; attempt < validCandidates.length; attempt++) {
-          const idx = Math.floor(Math.random() * validCandidates.length);
-          const candidate = validCandidates[idx];
-          if (!sourceTooSimilar(candidate.source, generatedSourcesFmt12)) {
-            picked = validCandidates.splice(idx, 1)[0];
-            break;
-          }
+    if (filterRandom && validCandidates.length > 0) {
+      let picked = null;
+      // 尝试找一个不与已有组太相似的
+      for (let attempt = 0; attempt < validCandidates.length; attempt++) {
+        const idx = Math.floor(Math.random() * validCandidates.length);
+        const candidate = validCandidates[idx];
+        if (!sourceTooSimilar(candidate.source, generatedSourcesFmt12)) {
+          picked = validCandidates.splice(idx, 1)[0];
+          break;
         }
-        // 全部太相似时取第一个
-        if (!picked) {
-          picked = validCandidates.splice(0, 1)[0];
-        }
-      } else {
-        alert('候选五码数量不足，无法生成 ' + randomCount + ' 组随机数据源，请减少数量或放宽筛选条件');
-        return;
       }
-
-      generatedSourcesFmt12.push(picked.source);
-      allList.push({ source: picked.source, dan: '', isRandom: true, _pool: picked.pool });
-    } else {
+      // 全部太相似时取第一个
+      if (!picked) {
+        picked = validCandidates.splice(0, 1)[0];
+      }
+      if (picked) {
+        generatedSourcesFmt12.push(picked.source);
+        allList.push({ source: picked.source, dan: '', isRandom: true, _pool: picked.pool });
+        added = true;
+      }
+    } else if (!filterRandom) {
       // 不启用筛选，直接随机生成（仍应用容错和近期号码过滤五码）
       for (let attempt = 0; attempt < 200; attempt++) {
         const source = generateRandom5DigitsRongcuo();
@@ -3110,8 +3720,26 @@ function generateAllResults() {
         if (sourceTooSimilar(source, generatedSourcesFmt12)) continue;
         generatedSourcesFmt12.push(source);
         allList.push({ source, dan: '', isRandom: true });
+        added = true;
         break;
       }
+    }
+
+    // 条件过严导致数量不足：逐级放宽补足，补足组整体标记为放宽
+    if (!added) {
+      const relaxed = pickRelaxedFiveCode(5, generatedSourcesFmt12);
+      if (!relaxed) {
+        alert('自动补足失败，请检查筛选条件');
+        break;
+      }
+      generatedSourcesFmt12.push(relaxed.source);
+      allList.push({
+        source: relaxed.source,
+        dan: '',
+        isRandom: true,
+        _pool: relaxed.pool,
+        _relaxedAll: true
+      });
     }
   }
 
@@ -3153,7 +3781,6 @@ function generateResultsFromList(sourceList) {
   const straightCountMap = {};
   const showDanma = document.getElementById('showDanma').checked;
   const filterZuSan = document.getElementById('filterZuSan').checked;
-  const zuSanWeights = { 0: 15, 1: 45, 2: 40 };
   // 手动录入排号换位时需保持满足位置类筛选
   const posVariantFilter = buildPosVariantFilter();
 
@@ -3363,31 +3990,19 @@ function generateResultsFromList(sourceList) {
   };
 
   const totalItems = allPools.length;
-  const allTargets = filterZuSan ? [0] : [0, 1, 2];
+  const sortedTargets = filterZuSan ? [0] : [0, 1, 2];
+
+  // 全部结果中组三占比硬上限：总注数 = 数据源条数 × 5，最多 15%
+  const totalNotes = totalItems * 5;
+  const zuSanCap = filterZuSan ? 0 : Math.floor(totalNotes * ZUSAN_RATIO_LIMIT);
+  let zuSanUsed = 0;
 
   const itemData = allPools.map((item, idx) => {
     return { idx, item, done: false, target: -1 };
   });
 
-  const targetQuotas = {};
-  const actualCounts = { 0: 0, 1: 0, 2: 0 };
-  if (filterZuSan) {
-    targetQuotas[0] = totalItems;
-  } else {
-    let totalW = 0;
-    for (const t of [0,1,2]) totalW += zuSanWeights[t];
-    let assigned = 0;
-    for (const t of [0,1]) {
-      targetQuotas[t] = Math.round(totalItems * zuSanWeights[t] / totalW);
-      assigned += targetQuotas[t];
-    }
-    targetQuotas[2] = totalItems - assigned;
-  }
-
-  const sortedTargets = filterZuSan ? [0] : [0, 1, 2];
-
   const tryAssignTarget = (d, t) => {
-    if (actualCounts[t] >= targetQuotas[t]) return false;
+    if (t > 0 && zuSanUsed + t > zuSanCap) return false;
     if (!isFeasible(d.item, t)) return false;
     const res = generateOne(d.item, t);
     if (res) {
@@ -3396,60 +4011,38 @@ function generateResultsFromList(sourceList) {
         codes: res.codes,
         isRandom: d.item.isRandom,
         dan: d.item.dan || '',
-        displayDanma: res.displayDanma
+        displayDanma: res.displayDanma,
+        relaxedKeys: d.item._relaxedAll ? computeRelaxedKeys(d.item.source, res.codes) : null
       };
       d.done = true;
       d.target = t;
-      actualCounts[t]++;
+      zuSanUsed += t;
       return true;
     }
     return false;
   };
 
-  for (const t of sortedTargets) {
-    const pending = itemData.filter(d => !d.done && isFeasible(d.item, t));
-    shuffle(pending);
-
-    for (const d of pending) {
-      if (actualCounts[t] >= targetQuotas[t]) break;
-      tryAssignTarget(d, t);
+  // 随机顺序逐组分配目标：每组最多 2 注，组三总量不超过全局 15% 上限
+  const assignOrder = itemData.slice();
+  shuffle(assignOrder);
+  for (const d of assignOrder) {
+    const r = Math.random() * 100;
+    const preferred = filterZuSan ? 0 : (r < 25 ? 0 : (r < 75 ? 1 : 2));
+    const tryOrder = preferred === 2 ? [2, 1, 0] : (preferred === 1 ? [1, 0] : [0]);
+    for (const t of tryOrder) {
+      if (!isFeasible(d.item, t)) continue;
+      if (tryAssignTarget(d, t)) break;
     }
   }
 
+  // 二次尝试：仍未成功的组（多为只能 0 组三才能生成）
   const stillPending = itemData.filter(d => !d.done);
   if (stillPending.length > 0) {
     shuffle(stillPending);
-
     for (const d of stillPending) {
-      let assigned = false;
-      for (const t of sortedTargets) {
-        if (actualCounts[t] < targetQuotas[t] && isFeasible(d.item, t)) {
-          if (tryAssignTarget(d, t)) {
-            assigned = true;
-            break;
-          }
-        }
-      }
-      if (!assigned) {
-        const fallbackOrder = sortedTargets.slice().sort((a, b) => zuSanWeights[b] - zuSanWeights[a]);
-        for (const t of fallbackOrder) {
-          if (isFeasible(d.item, t)) {
-            const res = generateOne(d.item, t);
-            if (res) {
-              result[d.idx] = {
-                source: d.item.source,
-                codes: res.codes,
-                isRandom: d.item.isRandom,
-                dan: d.item.dan || '',
-                displayDanma: res.displayDanma
-              };
-              d.done = true;
-              d.target = t;
-              actualCounts[t]++;
-              break;
-            }
-          }
-        }
+      for (const t of [0, 1, 2]) {
+        if (!isFeasible(d.item, t)) continue;
+        if (tryAssignTarget(d, t)) break;
       }
     }
   }
@@ -3467,7 +4060,8 @@ function generateResultsFromList(sourceList) {
       let newSource = null;
       for (let attempt = 0; attempt < 100; attempt++) {
         const candidate = generateRandom5DigitsRongcuo();
-        const pool = generateNumberPool(candidate, '', true);
+        // 补足阶段始终去掉豹子
+        const pool = generateNumberPool(candidate, '', true).filter(c => !isLeopardCode(c));
         if (pool.length >= 5) {
           newSource = candidate;
           newPool = pool;
@@ -3478,6 +4072,7 @@ function generateResultsFromList(sourceList) {
       if (newSource && newPool) {
         d.item.source = newSource;
         d.item.pool = newPool;
+        d.item._relaxedAll = true;
         // 尝试重新生成
         for (const t of sortedTargets) {
           if (tryAssignTarget(d, t)) break;
@@ -3492,10 +4087,12 @@ function generateResultsFromList(sourceList) {
       // 生成新五码，不做任何组三约束
       for (let attempt = 0; attempt < 100; attempt++) {
         const candidate = generateRandom5DigitsRongcuo();
-        const pool = generateNumberPool(candidate, '', true);
+        // 补足阶段始终去掉豹子
+        const pool = generateNumberPool(candidate, '', true).filter(c => !isLeopardCode(c));
         if (pool.length < 5) continue;
         d.item.source = candidate;
         d.item.pool = pool;
+        d.item._relaxedAll = true;
         // 尝试所有目标
         for (const t of sortedTargets) {
           if (tryAssignTarget(d, t)) break;
@@ -3541,7 +4138,8 @@ function generateResultsFromList(sourceList) {
             codes: newRes.codes,
             isRandom: allPools[i].isRandom,
             dan: allPools[i].dan || '',
-            displayDanma: newRes.displayDanma
+            displayDanma: newRes.displayDanma,
+            relaxedKeys: allPools[i]._relaxedAll ? computeRelaxedKeys(allPools[i].source, newRes.codes) : (item.relaxedKeys || null)
           };
         }
       }
@@ -3580,9 +4178,7 @@ function generateResultsFromList(sourceList) {
   console.log(`0个组三: ${distribution[0]} 条 (${Math.round(distribution[0]/result.length*100)}%)`);
   console.log(`1个组三: ${distribution[1]} 条 (${Math.round(distribution[1]/result.length*100)}%)`);
   console.log(`2个组三: ${distribution[2]} 条 (${Math.round(distribution[2]/result.length*100)}%)`);
-  console.log(`目标分布: 0个15% 1个45% 2个40%`);
-  console.log('配额详情:', targetQuotas);
-  console.log('实际分布:', actualCounts);
+  console.log(`组三硬上限: ${zuSanCap} 注（总注数 ${totalNotes}，占比 15%）`);
 
   // 在页面上显示统计信息
   window._lastDistribution = distribution;
@@ -3772,7 +4368,7 @@ function renderFormat3Results(results, skipHistory) {
     html += '<div style="margin-bottom:16px;">';
     html += '<div style="font-size:14px;font-weight:bold;color:#1890ff;margin-bottom:8px;border-bottom:1px solid #e8e8e8;padding-bottom:4px;">--- 手动录入结果（' + manualItemsFmt3.length + '条）---</div>';
     for (const item of manualItemsFmt3) {
-      const displayText = item.text.replace(/\n/g, '<br>');
+      const displayText = buildFmt3LineHtml(item);
       const isCopied = copiedResultLines.has(item.text);
       html += '<div class="result-line' + (isCopied ? ' copied' : '') + '" id="fmt3-line-' + item.serial + '">';
       html += '<div class="result-line-content">';
@@ -3800,7 +4396,7 @@ function renderFormat3Results(results, skipHistory) {
     html += '<div style="font-size:14px;font-weight:bold;color:#1890ff;margin-bottom:8px;border-bottom:1px solid #e8e8e8;padding-bottom:4px;">--- ' + typeNames[type] + '（' + items.length + '条）---</div>';
 
     for (const item of items) {
-      const displayText = item.text.replace(/\n/g, '<br>');
+      const displayText = buildFmt3LineHtml(item);
       const isCopied = copiedResultLines.has(item.text);
       html += '<div class="result-line' + (isCopied ? ' copied' : '') + '" id="fmt3-line-' + item.serial + '">';
       html += '<div class="result-line-content">';
@@ -3939,7 +4535,7 @@ function renderResults(results) {
     for (let i = 0; i < orderedManual.length; i++) {
       const item = orderedManual[i];
       const lineText = buildResultLine(item);
-      const displayText = lineText.replace(/\n/g, '<br>');
+      const displayText = buildResultLineHtml(item);
       const isCopied = copiedResultLines.has(lineText);
 
       html += '<div class="result-line' + (isCopied ? ' copied' : '') + '" id="result-line-' + globalIndex + '">';
@@ -3959,7 +4555,7 @@ function renderResults(results) {
     for (let i = 0; i < orderedRandom.length; i++) {
       const item = orderedRandom[i];
       const lineText = buildResultLine(item);
-      const displayText = lineText.replace(/\n/g, '<br>');
+      const displayText = buildResultLineHtml(item);
       const isCopied = copiedResultLines.has(lineText);
 
       html += '<div class="result-line' + (isCopied ? ' copied' : '') + '" id="result-line-' + globalIndex + '">';
@@ -4012,6 +4608,67 @@ function buildResultLine(item, formatType) {
   }
   text += sortedSource + ' ' + item.codes.join(' ') + '】';
   return text;
+}
+
+// 补足标记：只挑出在严格条件下无法产生的号码（按组选判断），避免整组全标
+function computeRelaxedKeys(source, codes) {
+  if (!source || !codes || codes.length === 0) return null;
+  // 严格条件下允许的全部直选号码（不经过组选去重，避免随机代表排列造成误判）
+  // 近期号码集合只取一次，避免逐注重复计算
+  const recentKeys = getRecent15GroupKeys();
+  const strictCodes = new Set(
+    applyFilters(generateAll3DigitCodes(source), false)
+      .filter(c => !recentKeys.has(getGroupKey(c)))
+  );
+  const keys = [];
+  for (const c of codes) {
+    // 按最终展示的这一注精确判断：严格条件下能产生就不算补足
+    if (!strictCodes.has(c)) {
+      const k = getGroupKey(c);
+      if (keys.indexOf(k) === -1) keys.push(k);
+    }
+  }
+  return keys.length > 0 ? keys : null;
+}
+
+// 号码 HTML 渲染：补足的号码用橙色标记
+function renderCodesHtml(codes, relaxedKeys) {
+  if (!codes || codes.length === 0) return '';
+  const keys = (relaxedKeys && relaxedKeys.length > 0) ? new Set(relaxedKeys) : null;
+  return codes.map(c => (keys && keys.has(getGroupKey(c))) ? '<span class="relaxed-code">' + c + '</span>' : c).join(' ');
+}
+
+// 结果行的 HTML（补足号码带颜色）；复制时仍用 buildResultLine 的纯文本
+function buildResultLineHtml(item) {
+  const qihao = getCurrentQihao();
+  const sortedSource = item.source ? sortSourceAsc(item.source) : '';
+  if (item.codes && item.codes.length > 0) {
+    const codesHtml = renderCodesHtml(item.codes, item.relaxedKeys);
+    const fmt = document.getElementById('outputFormat') ? document.getElementById('outputFormat').value : '1';
+    if (item.type === 'four' || item.type === 'three' || item.type === 'two') {
+      return qihao + '期：' + codesHtml;
+    }
+    if (item.type === 'wuma') {
+      return qihao + '期：五码：' + sortedSource + '<br>精选五注： ' + codesHtml;
+    }
+    if (fmt === '3' || fmt === '2') {
+      return qihao + '期：五码：' + sortedSource + '<br>精选五注： ' + codesHtml;
+    }
+    const showDanma = document.getElementById('showDanma').checked;
+    let text = qihao + '期【';
+    if (showDanma && item.displayDanma) {
+      text += item.displayDanma + '胆';
+    }
+    text += sortedSource + ' ' + codesHtml + '】';
+    return text;
+  }
+  return (item.text || '').replace(/\n/g, '<br>');
+}
+
+// 格式三结果行 HTML
+function buildFmt3LineHtml(item) {
+  if (item.codes && item.codes.length > 0) return buildResultLineHtml(item);
+  return (item.text || '').replace(/\n/g, '<br>');
 }
 
 function copyLine(index) {
@@ -4182,6 +4839,10 @@ function clearAll() {
   document.getElementById('filterZuSan').checked = false;
   document.getElementById('filterBaozi').checked = false;
   document.getElementById('showDanma').checked = true;
+  const zsAllowReset = document.getElementById('zuSanAllowInput');
+  if (zsAllowReset) zsAllowReset.value = '';
+  updateZuSanAllowVisibility();
+  updateZuSanAllowUI();
 
   // 重置手动录入排除近期号码
   const merChk = document.getElementById('manualExcludeRecent');
@@ -4197,6 +4858,7 @@ function clearAll() {
   initDigitPicker('excludeBaiPicker', saveConfig, null, false, 'exclude1');
   initDigitPicker('excludeShiPicker', saveConfig, null, false, 'exclude2');
   initDigitPicker('excludeGePicker', saveConfig, null, false, 'exclude3');
+  initDigitPicker('kuaduPicker', saveConfig);
 
   document.getElementById('duanzuList').innerHTML = '';
   document.getElementById('rongcuoList').innerHTML = '';
@@ -4464,6 +5126,20 @@ function toggleSimilaritySection() {
   }
 }
 
+function toggleImportSection() {
+  const content = document.getElementById('importContent');
+  const arrow = document.getElementById('importSectionArrow');
+  if (content.style.display === 'none') {
+    content.style.display = 'block';
+    arrow.textContent = '▼';
+    localStorage.setItem('importSectionExpanded', '1');
+  } else {
+    content.style.display = 'none';
+    arrow.textContent = '▶';
+    localStorage.setItem('importSectionExpanded', '0');
+  }
+}
+
 function toggleCondition(contentId, arrowId) {
   const content = document.getElementById(contentId);
   const arrow = document.getElementById(arrowId);
@@ -4482,6 +5158,12 @@ function toggleCondition(contentId, arrowId) {
 let recentNumbersA = []; // 方案A
 let recentNumbersB = []; // 方案B
 let activeRecentScheme = 'A'; // 当前生效的方案
+// 近期15个号码的组选键缓存：一次生成内只计算一次
+let recent15KeysCache = null;
+
+function invalidateRecent15KeysCache() {
+  recent15KeysCache = null;
+}
 
 function loadRecentNumbers() {
   try {
@@ -4508,6 +5190,7 @@ function loadRecentNumbers() {
       radioB.checked = true;
     }
   }
+  invalidateRecent15KeysCache();
   updateRecentSchemeUI();
   renderRecentNumbers('A');
   renderRecentNumbers('B');
@@ -4519,6 +5202,7 @@ function saveRecentNumbers(scheme) {
   } else {
     localStorage.setItem('recent_lottery_numbers_B', JSON.stringify(recentNumbersB));
   }
+  invalidateRecent15KeysCache();
 }
 
 function saveActiveScheme() {
@@ -4528,6 +5212,7 @@ function saveActiveScheme() {
 // 切换方案
 function switchRecentScheme(scheme) {
   activeRecentScheme = scheme;
+  invalidateRecent15KeysCache();
   saveActiveScheme();
   updateRecentSchemeUI();
   // 确保radio状态
@@ -4713,11 +5398,13 @@ function sourcePassesRecentFilter(source, count) {
 
 // 获取当前方案近期15个号码的组选键集合（用于四注/三注/两注排除）
 function getRecent15GroupKeys() {
+  if (recent15KeysCache) return recent15KeysCache;
   const keys = new Set();
   const recent15 = getRecent15ForExclusion();
   for (const code of recent15) {
     keys.add(getGroupKey(code));
   }
+  recent15KeysCache = keys;
   return keys;
 }
 
@@ -4770,6 +5457,70 @@ function sourceTooSimilar(newSource, existingSources) {
     if (shared >= 4) return true;
   }
   return false;
+}
+
+// ===== 条件过严时自动补足 =====
+// 按优先级逐级放宽生成五码：1 百十个位置杀号 → 2 和尾 → 3 断组 → 4 胆码 → 5 其他（容错/近期/相似度）
+// 补足阶段始终去掉豹子
+function pickRelaxedFiveCode(needPool, existingSources) {
+  const need = needPool || 5;
+  for (let level = 1; level <= 5; level++) {
+    const attempts = level >= 5 ? 500 : 300;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      const source = level >= 5 ? generateRandom5Digits() : generateRandom5DigitsRongcuo();
+      if (level < 5) {
+        if (!sourcePassesRecentFilter(source)) continue;
+        if (existingSources && existingSources.length > 0 && sourceTooSimilar(source, existingSources)) continue;
+      }
+      const pool = generateNumberPool(source, '', false, level);
+      const usable = level >= 5 ? pool : pool.filter(c => codePassesRecentFilter(c));
+      if (usable.length >= need) return { source: source, pool: usable, level: level };
+    }
+  }
+  return null;
+}
+
+// 生成补足用的整组号码（四/三/两注），按同一优先级放宽
+function generateRelaxedNotesGroup(noteCount, existingSources, existingGroups, zuSanBudget) {
+  for (let level = 1; level <= 5; level++) {
+    const attempts = level >= 5 ? 500 : 300;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      const source = level >= 5 ? generateRandom5Digits() : generateRandom5DigitsRongcuo();
+      if (level < 5) {
+        if (!sourcePassesRecentFilter(source)) continue;
+        if (existingSources && existingSources.length > 0 && sourceTooSimilar(source, existingSources)) continue;
+      }
+      const pool = generateNumberPool(source, '', false, level);
+      const usable = level >= 5 ? pool : pool.filter(c => codePassesRecentFilter(c));
+      if (usable.length < noteCount) continue;
+
+      const candidates = [...usable];
+      shuffle(candidates);
+      const notes = [];
+      const usedKeys = new Set();
+      let zsCount = 0;
+      for (const c of candidates) {
+        if (notes.length >= noteCount) break;
+        const key = getGroupKey(c);
+        if (usedKeys.has(key)) continue;
+        const isZs = isZuSanCode(c);
+        if (isZs && zuSanBudget) {
+          if (zsCount >= ZUSAN_PER_GROUP_LIMIT) continue;
+          if (zuSanBudget.remaining - zsCount <= 0) continue;
+        }
+        usedKeys.add(key);
+        notes.push(c);
+        if (isZs) zsCount++;
+      }
+      if (notes.length < noteCount) continue;
+      if (level < 5 && existingGroups && existingGroups.length > 0 && notesTooSimilar(notes, existingGroups, 2)) continue;
+
+      if (zuSanBudget) zuSanBudget.remaining -= zsCount;
+      arrangeByChain(notes, null);
+      return { source: source, notes: notes, level: level };
+    }
+  }
+  return null;
 }
 
 // 检查新注数组与已生成注数组的相似度
@@ -5144,6 +5895,8 @@ function saveConfig() {
       danmaDigits: getSelectedDigits('danmaPicker'),
       danmaCountDigits: getSelectedDigits('danmaCountPicker'),
       hezhiDigits: getSelectedDigits('hezhiPicker'),
+      kuaduDigits: getSelectedDigits('kuaduPicker'),
+      zuSanAllowDigits: document.getElementById('zuSanAllowInput') ? document.getElementById('zuSanAllowInput').value.trim() : '',
       excludeBai: getSelectedDigits('excludeBaiPicker'),
       excludeShi: getSelectedDigits('excludeShiPicker'),
       excludeGe: getSelectedDigits('excludeGePicker'),
@@ -5170,6 +5923,12 @@ function saveConfig() {
     const dan = item.querySelector('.dan-input').value.trim();
     config.manualItems.push({ source, dan });
   }
+
+  // 保存数据导入区的原始数据源
+  config.importSources = Array.from(document.querySelectorAll('.import-source-input'))
+    .map(inp => inp.value.trim());
+  config.danSources = Array.from(document.querySelectorAll('.dan-source-input'))
+    .map(inp => inp.value.trim());
 
   const duanzuItems = document.querySelectorAll('.duanzu-item');
   for (const item of duanzuItems) {
@@ -5220,6 +5979,7 @@ function loadConfig() {
       initDigitPicker('excludeBaiPicker', saveConfig, null, false, 'exclude1');
       initDigitPicker('excludeShiPicker', saveConfig, null, false, 'exclude2');
       initDigitPicker('excludeGePicker', saveConfig, null, false, 'exclude3');
+      initDigitPicker('kuaduPicker', saveConfig);
       addDuanzu();
       addRongcuo();
       addRongcuo2();
@@ -5254,6 +6014,40 @@ function loadConfig() {
       }
     } else {
       addManualItem();
+    }
+
+    // 恢复数据导入区的原始数据源
+    const importList = document.getElementById('importList');
+    if (importList) {
+      importList.innerHTML = '';
+      importItemCount = 0;
+      if (config.importSources && config.importSources.length > 0) {
+        for (const val of config.importSources) {
+          addImportItem();
+          const inputs = importList.querySelectorAll('.import-source-input');
+          inputs[inputs.length - 1].value = val || '';
+        }
+      } else {
+        addImportItem();
+      }
+      previewImportCodes();
+    }
+
+    // 恢复胆码全转的数据源
+    const danList = document.getElementById('danList');
+    if (danList) {
+      danList.innerHTML = '';
+      danItemCount = 0;
+      if (config.danSources && config.danSources.length > 0) {
+        for (const val of config.danSources) {
+          addDanItem();
+          const inputs = danList.querySelectorAll('.dan-source-input');
+          inputs[inputs.length - 1].value = val || '';
+        }
+      } else {
+        addDanItem();
+      }
+      previewDanCodes();
     }
 
     if (config.randomCount !== undefined) {
@@ -5296,10 +6090,15 @@ function loadConfig() {
     initDigitPicker('excludeBaiPicker', saveConfig, null, false, 'exclude1');
     initDigitPicker('excludeShiPicker', saveConfig, null, false, 'exclude2');
     initDigitPicker('excludeGePicker', saveConfig, null, false, 'exclude3');
+    initDigitPicker('kuaduPicker', saveConfig);
 
     if (config.filter) {
       document.getElementById('filterRandom').checked = config.filter.filterRandom !== false;
       document.getElementById('filterZuSan').checked = config.filter.filterZuSan === true;
+      const zsAllowInp = document.getElementById('zuSanAllowInput');
+      if (zsAllowInp && config.filter.zuSanAllowDigits !== undefined) {
+        zsAllowInp.value = config.filter.zuSanAllowDigits;
+      }
       document.getElementById('filterBaozi').checked = config.filter.filterBaozi === true;
       document.getElementById('showDanma').checked = config.filter.showDanma !== false;
       if (config.filter.outputFormat) {
@@ -5333,6 +6132,9 @@ function loadConfig() {
       }
       if (config.filter.hezhiDigits && config.filter.hezhiDigits.length > 0) {
         setSelectedDigits('hezhiPicker', config.filter.hezhiDigits);
+      }
+      if (config.filter.kuaduDigits && config.filter.kuaduDigits.length > 0) {
+        setSelectedDigits('kuaduPicker', config.filter.kuaduDigits);
       }
       if (config.filter.excludeBai && config.filter.excludeBai.length > 0) {
         setSelectedDigits('excludeBaiPicker', config.filter.excludeBai);
@@ -5420,6 +6222,7 @@ function loadConfig() {
     initDigitPicker('excludeBaiPicker', saveConfig, null, false, 'exclude1');
     initDigitPicker('excludeShiPicker', saveConfig, null, false, 'exclude2');
     initDigitPicker('excludeGePicker', saveConfig, null, false, 'exclude3');
+    initDigitPicker('kuaduPicker', saveConfig);
     addDuanzu();
     addRongcuo();
     addRongcuo2();
@@ -5512,13 +6315,17 @@ function init() {
   }
 
   // 恢复各条件折叠状态
-  for (const condId of ['switchContent', 'cond1', 'cond2', 'cond3', 'cond4', 'cond5', 'cond6', 'cond7']) {
+  for (const condId of ['switchContent', 'cond1', 'cond2', 'cond3', 'cond4', 'cond5', 'cond6', 'cond7Kuadu', 'cond7']) {
     const condExpanded = localStorage.getItem(condId + '_expanded');
     if (condExpanded === '0') {
       document.getElementById(condId).style.display = 'none';
       document.getElementById(condId + 'Arrow').textContent = '▶';
     }
   }
+
+  // 组三胆码全转：仅「去掉组三」关闭时显示
+  updateZuSanAllowVisibility();
+  updateZuSanAllowUI();
 
   // 加载近期号码
   loadRecentNumbers();
@@ -5542,6 +6349,20 @@ function init() {
   if (similarityExpanded === '0') {
     document.getElementById('similarityContent').style.display = 'none';
     document.getElementById('similaritySectionArrow').textContent = '▶';
+  }
+
+  // 恢复数据导入区折叠状态，并确保至少有一个输入行
+  const importExpanded = localStorage.getItem('importSectionExpanded');
+  if (importExpanded === '0') {
+    document.getElementById('importContent').style.display = 'none';
+    document.getElementById('importSectionArrow').textContent = '▶';
+  }
+  if (document.querySelectorAll('.import-item').length === 0) {
+    addImportItem();
+  }
+  if (document.querySelectorAll('#danList .import-item').length === 0) {
+    addDanItem();
+    previewDanCodes();
   }
 
   // 回写一次，确保恢复的结果真正落盘
@@ -7052,6 +7873,12 @@ function renderAllDataConditionChips() {
     chips.push({ key: 'hezhi', text: '排除和尾 ' + shorten(hezhi, 4) });
   }
 
+  // 条件7 排除跨度
+  const kuadu = getSelectedDigits('kuaduPicker');
+  if (kuadu.length > 0) {
+    chips.push({ key: 'kuadu', text: '排除跨度 ' + shorten(kuadu, 4) });
+  }
+
   // 条件4 容错=01
   const rc1 = getRongcuoList();
   if (rc1.length > 0) {
@@ -7221,6 +8048,23 @@ function sourcePassesAllConditions(source, disabled) {
       const ds = String(d);
       if (excludeBai.includes(ds) && excludeShi.includes(ds) && excludeGe.includes(ds)) {
         if (source.includes(ds)) return false;
+      }
+    }
+  }
+
+  // ===== 条件7: 跨度 - 排除能组成被排除跨度的3个数字组合 =====
+  if (!off.has('kuadu')) {
+    const kuaduDigits = getSelectedDigits('kuaduPicker');
+    if (kuaduDigits.length > 0) {
+      const sd = source.split('');
+      for (let i = 0; i < sd.length; i++) {
+        for (let j = i + 1; j < sd.length; j++) {
+          for (let k = j + 1; k < sd.length; k++) {
+            const nums = [parseInt(sd[i]), parseInt(sd[j]), parseInt(sd[k])];
+            const span = Math.max(...nums) - Math.min(...nums);
+            if (kuaduDigits.includes(span.toString())) return false;
+          }
+        }
       }
     }
   }
