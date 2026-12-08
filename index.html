@@ -1267,7 +1267,7 @@ h1 {
         <button class="btn-clear-conds" style="font-size:13px;" onclick="clearManualSources()">清空手动数据源</button>
         <button class="btn btn-secondary" style="flex:1;font-size:15px;" onclick="addManualItem()">＋ 新增一组 <span id="manualGroupCount" style="font-size:14px;color:#1890ff;font-weight:600;"></span></button>
       </div>
-      <div id="manualDupTip" style="display:none;font-size:13px;color:#fa8c16;line-height:1.5;margin:0 0 10px 0;"></div>
+      <div id="manualDupTip" style="display:none;font-size:13px;color:#fa8c16;line-height:1.5;margin:0 0 10px 0;white-space:pre-line;"></div>
       <div id="manualList"></div>
     </div>
   </div>
@@ -2328,27 +2328,42 @@ function updateManualGroupCount() {
 function updateManualDupTip() {
   const tip = document.getElementById('manualDupTip');
   if (!tip) return;
+
+  const inputs = Array.from(document.querySelectorAll('#manualList .manual-item .source-input'));
+  const rawList = inputs.map(input => input.value.trim());
+
+  // 1) 重复数据源
   const counts = new Map();
-  document.querySelectorAll('#manualList .manual-item .source-input').forEach(input => {
-    const raw = input.value.trim();
+  rawList.forEach(raw => {
     if (!raw) return;
     const key = raw.split('').sort().join('');
     const prev = counts.get(key);
-    if (prev) {
-      prev.count++;
-    } else {
-      counts.set(key, { display: raw, count: 1 });
-    }
+    if (prev) { prev.count++; } else { counts.set(key, { display: raw, count: 1 }); }
   });
   const dups = Array.from(counts.values()).filter(v => v.count > 1);
-  if (dups.length === 0) {
+
+  // 2) 数据源不足 5 位（空白不算）
+  const shortIdx = [];
+  rawList.forEach((raw, i) => {
+    if (raw && raw.length < 5) shortIdx.push(i + 1);
+  });
+
+  const msgs = [];
+  if (dups.length > 0) {
+    const totalGroups = dups.reduce((sum, v) => sum + v.count, 0);
+    msgs.push('⚠ 重复数据源 ' + dups.length + ' 个（共 ' + totalGroups + ' 组）：' +
+      dups.map(v => v.display + ' ×' + v.count).join('、'));
+  }
+  if (shortIdx.length > 0) {
+    msgs.push('⚠ 数据源不足 5 位：第 ' + shortIdx.join('、') + ' 组');
+  }
+
+  if (msgs.length === 0) {
     tip.style.display = 'none';
     tip.textContent = '';
     return;
   }
-  const totalGroups = dups.reduce((sum, v) => sum + v.count, 0);
-  tip.textContent = '⚠ 重复数据源 ' + dups.length + ' 个（共 ' + totalGroups + ' 组）：' +
-    dups.map(v => v.display + ' ×' + v.count).join('、');
+  tip.textContent = msgs.join('\n');
   tip.style.display = 'block';
 }
 
@@ -2382,8 +2397,15 @@ function applyManualCollapsePolicy() {
   let header = document.getElementById('manualFoldHeader');
   let group = document.getElementById('manualCollapsedGroup');
 
+  // 有数据源（trim 后非空）→ 折叠；空白行 → 展开
+  // 只在结构性变更（新增/删除/导入/加载）时判断，不打断手写过程
+  const isFilled = (item) => {
+    const src = item.querySelector('.source-input');
+    return src && src.value.trim() !== '';
+  };
+
   if (foldCount === 0) {
-    // 不需要折叠：把折叠组里的行放回列表并移除折叠组
+    // 不需要折叠组，但已填写的行仍单独折叠，空白行保持展开
     if (group) {
       Array.from(group.children).forEach(it => list.insertBefore(it, group));
       group.remove();
@@ -2394,7 +2416,10 @@ function applyManualCollapsePolicy() {
       header = null;
     }
     items.forEach((item, i) => {
-      item.classList.remove('collapsed');
+      // 用户手动切换过的行尊重其现有状态，不被自动策略覆盖
+      if (!item.dataset.userToggled) {
+        item.classList.toggle('collapsed', isFilled(item));
+      }
       updateManualItemSummary(item, i + 1);
     });
     return;
@@ -2413,14 +2438,20 @@ function applyManualCollapsePolicy() {
     list.insertBefore(header, group.nextSibling);
   }
 
-  // 较早的行整组收起，最新 3 行保持展开
+  // 较早的行进折叠组（组本身隐藏），最新 3 行留在主列表
+  // 已填写行自动 collapsed（折叠组里 collapsed 只控制箭头，折叠组本身 display:none 控制整组隐藏）
+  // 用户手动切换过的行尊重其现有 collapsed 状态
   for (let i = 0; i < foldCount; i++) {
-    items[i].classList.add('collapsed');
+    if (!items[i].dataset.userToggled) {
+      items[i].classList.toggle('collapsed', isFilled(items[i]));
+    }
     group.appendChild(items[i]);
   }
   for (let i = foldCount; i < items.length; i++) {
-    items[i].classList.remove('collapsed');
     if (items[i].parentElement === group) list.appendChild(items[i]);
+    if (!items[i].dataset.userToggled) {
+      items[i].classList.toggle('collapsed', isFilled(items[i]));
+    }
   }
 
   updateManualFoldHeader();
@@ -2447,6 +2478,8 @@ function toggleManualItem(head) {
   const item = head.closest('.manual-item');
   if (!item) return;
   item.classList.toggle('collapsed');
+  // 标记这行被用户手动切换过，后续 applyManualCollapsePolicy 不再覆盖它
+  item.dataset.userToggled = '1';
   refreshManualSummaries();
 }
 
