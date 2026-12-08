@@ -110,18 +110,93 @@ h1 {
 }
 
 .manual-item {
-  display: grid;
-  grid-template-columns: 1fr 120px auto;
-  gap: 10px;
-  align-items: end;
+  position: relative;
   padding: 12px;
+  padding-right: 48px;
   background: #f8f9fb;
   border-radius: 8px;
   margin-bottom: 10px;
 }
 
+/* 新增的数据源显示在上方，折叠组显示在最下方 */
+#manualList {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.manual-item-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  font-size: 13px;
+  color: #666;
+  cursor: pointer;
+  user-select: none;
+}
+
+.manual-item-arrow {
+  display: inline-block;
+  font-size: 10px;
+  color: #999;
+  transition: transform 0.2s;
+}
+
+.manual-item.collapsed .manual-item-arrow {
+  transform: rotate(-90deg);
+}
+
+.manual-item-summary {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.manual-item.collapsed .manual-item-summary {
+  color: #333;
+  font-weight: 500;
+}
+
+.manual-item-body {
+  display: grid;
+  grid-template-columns: 1fr 120px;
+  gap: 10px;
+  align-items: end;
+  margin-top: 8px;
+}
+
+.manual-item.collapsed .manual-item-body {
+  display: none;
+}
+
+.manual-item > .delete-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+}
+
 .manual-item .input-group {
   margin-bottom: 0;
+}
+
+.manual-fold-header {
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  background: #f0f2f5;
+  border: 1px dashed #d9dde3;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #666;
+  cursor: pointer;
+  user-select: none;
+}
+
+.manual-fold-header:hover {
+  color: #1890ff;
+  border-color: #1890ff;
 }
 
 /* 数据导入区 */
@@ -912,11 +987,13 @@ h1 {
 
   /* 手动录入 */
   .manual-item {
-    grid-template-columns: 1fr;
-    gap: 8px;
-    position: relative;
     padding: 12px;
     padding-right: 48px;
+  }
+
+  .manual-item-body {
+    grid-template-columns: 1fr;
+    gap: 8px;
   }
 
   .delete-btn {
@@ -1186,11 +1263,12 @@ h1 {
       <div class="section-title" style="margin-bottom: 0;"><span id="manualSectionArrow">▼</span> 手动录入区</div>
     </div>
     <div id="manualContent">
-      <div id="manualList"></div>
-      <div class="add-btn-wrap" style="display:flex;gap:8px;align-items:stretch;">
+      <div class="add-btn-wrap" style="display:flex;gap:8px;align-items:stretch;margin-top:0;margin-bottom:10px;">
         <button class="btn-clear-conds" style="font-size:13px;" onclick="clearManualSources()">清空手动数据源</button>
         <button class="btn btn-secondary" style="flex:1;font-size:15px;" onclick="addManualItem()">＋ 新增一组 <span id="manualGroupCount" style="font-size:14px;color:#1890ff;font-weight:600;"></span></button>
       </div>
+      <div id="manualDupTip" style="display:none;font-size:13px;color:#fa8c16;line-height:1.5;margin:0 0 10px 0;"></div>
+      <div id="manualList"></div>
     </div>
   </div>
 
@@ -1237,7 +1315,7 @@ h1 {
         <div id="danPreviewList" style="margin-top:4px;color:#555;display:none;"></div>
       </div>
       <div class="copy-btn-wrap" style="margin-top:10px;">
-        <button class="btn btn-primary btn-block" onclick="importFiveCodesToManual()">导入手动数据源</button>
+        <button class="btn btn-primary btn-block" id="importManualBtn" onclick="importFiveCodesToManual()">导入手动数据源</button>
       </div>
     </div>
   </div>
@@ -1270,7 +1348,7 @@ h1 {
 
   <div class="section">
     <div class="result-header" onclick="toggleCondition('cond7', 'cond7Arrow')" style="cursor:pointer;">
-      <div class="section-title" style="margin-bottom: 0;"><span id="cond7Arrow">▼</span> 福体近期号码</div>
+      <div class="section-title" id="cond7Title" style="margin-bottom: 0;"><span id="cond7Arrow">▼</span> 福体近期号码</div>
     </div>
     <div id="cond7">
       <div style="font-size:12px;color:#999;margin-bottom:8px;">两组方案互斥，选择当前生效的方案。每行5个号码，最多20个。自动排除选中方案最近15个号码。</div>
@@ -1604,6 +1682,15 @@ function setSelectedDigits(containerId, digits) {
   });
 }
 
+// 收起指定条件区（供“清空条件1-7”使用）
+function collapseCondition(id) {
+  const content = document.getElementById(id);
+  const arrow = document.getElementById(id + 'Arrow');
+  if (content) content.style.display = 'none';
+  if (arrow) arrow.textContent = '▶';
+  localStorage.setItem(id + '_expanded', '0');
+}
+
 // 一键清空条件1~7（胆码、和尾、断组、容错、杀号、跨度），不影响开关设置
 function clearAllConditions() {
   setSelectedDigits('danmaPicker', []);
@@ -1619,6 +1706,8 @@ function clearAllConditions() {
   duanzuCount = 0;
   rongcuoCount = 0;
   rongcuo2Count = 0;
+  // 清空后自动收起条件1~7（含福体近期号码），开关设置保持原样
+  ['cond1', 'cond2', 'cond3', 'cond4', 'cond5', 'cond6', 'cond7Kuadu', 'cond7'].forEach(collapseCondition);
   saveConfig();
 }
 
@@ -2232,6 +2321,140 @@ function updateManualGroupCount() {
     const n = document.querySelectorAll('.manual-item').length;
     el.textContent = n > 0 ? ' 当前一共 ' + n + ' 组' : '';
   }
+  updateManualDupTip();
+}
+
+// 检测手动录入区重复的数据源（按号码集合比较，忽略顺序），提示重复组数
+function updateManualDupTip() {
+  const tip = document.getElementById('manualDupTip');
+  if (!tip) return;
+  const counts = new Map();
+  document.querySelectorAll('#manualList .manual-item .source-input').forEach(input => {
+    const raw = input.value.trim();
+    if (!raw) return;
+    const key = raw.split('').sort().join('');
+    const prev = counts.get(key);
+    if (prev) {
+      prev.count++;
+    } else {
+      counts.set(key, { display: raw, count: 1 });
+    }
+  });
+  const dups = Array.from(counts.values()).filter(v => v.count > 1);
+  if (dups.length === 0) {
+    tip.style.display = 'none';
+    tip.textContent = '';
+    return;
+  }
+  const totalGroups = dups.reduce((sum, v) => sum + v.count, 0);
+  tip.textContent = '⚠ 重复数据源 ' + dups.length + ' 个（共 ' + totalGroups + ' 组）：' +
+    dups.map(v => v.display + ' ×' + v.count).join('、');
+  tip.style.display = 'block';
+}
+
+// 更新单行摘要（序号 + 数据源 + 胆）
+function updateManualItemSummary(item, index) {
+  const label = item.querySelector('.manual-item-summary');
+  if (!label) return;
+  const sourceInput = item.querySelector('.source-input');
+  const danInput = item.querySelector('.dan-input');
+  const source = sourceInput ? sourceInput.value.trim() : '';
+  const dan = danInput ? danInput.value.trim() : '';
+  let text = '第 ' + index + ' 组';
+  if (source) text += ' · 数据源 ' + source;
+  if (dan) text += ' · 胆 ' + dan;
+  if (!source && !dan) text += ' · 未填写';
+  label.textContent = text;
+}
+
+function refreshManualSummaries() {
+  const items = Array.from(document.querySelectorAll('#manualList .manual-item'));
+  items.forEach((item, i) => updateManualItemSummary(item, i + 1));
+}
+
+// 默认只展开最新 3 行，更早的数据源整组折叠成一行
+function applyManualCollapsePolicy() {
+  const list = document.getElementById('manualList');
+  if (!list) return;
+  const items = Array.from(list.querySelectorAll('.manual-item'));
+  const foldCount = Math.max(0, items.length - 3);
+
+  let header = document.getElementById('manualFoldHeader');
+  let group = document.getElementById('manualCollapsedGroup');
+
+  if (foldCount === 0) {
+    // 不需要折叠：把折叠组里的行放回列表并移除折叠组
+    if (group) {
+      Array.from(group.children).forEach(it => list.insertBefore(it, group));
+      group.remove();
+      group = null;
+    }
+    if (header) {
+      header.remove();
+      header = null;
+    }
+    items.forEach((item, i) => {
+      item.classList.remove('collapsed');
+      updateManualItemSummary(item, i + 1);
+    });
+    return;
+  }
+
+  if (!group) {
+    group = document.createElement('div');
+    group.id = 'manualCollapsedGroup';
+    group.style.display = 'none';
+    header = document.createElement('div');
+    header.id = 'manualFoldHeader';
+    header.className = 'manual-fold-header';
+    header.onclick = toggleManualFoldGroup;
+    // 列表为倒序显示（新增在上），DOM 中折叠条放在折叠组之后，显示时就在折叠组上方
+    list.insertBefore(group, list.firstChild);
+    list.insertBefore(header, group.nextSibling);
+  }
+
+  // 较早的行整组收起，最新 3 行保持展开
+  for (let i = 0; i < foldCount; i++) {
+    items[i].classList.add('collapsed');
+    group.appendChild(items[i]);
+  }
+  for (let i = foldCount; i < items.length; i++) {
+    items[i].classList.remove('collapsed');
+    if (items[i].parentElement === group) list.appendChild(items[i]);
+  }
+
+  updateManualFoldHeader();
+  refreshManualSummaries();
+}
+
+function updateManualFoldHeader() {
+  const header = document.getElementById('manualFoldHeader');
+  const group = document.getElementById('manualCollapsedGroup');
+  if (!header || !group) return;
+  const count = group.querySelectorAll('.manual-item').length;
+  const expanded = group.style.display !== 'none';
+  header.textContent = (expanded ? '▼ ' : '▶ ') + '已折叠 ' + count + ' 组（第 1-' + count + ' 组），点击' + (expanded ? '收起' : '展开');
+}
+
+function toggleManualFoldGroup() {
+  const group = document.getElementById('manualCollapsedGroup');
+  if (!group) return;
+  group.style.display = group.style.display === 'none' ? '' : 'none';
+  updateManualFoldHeader();
+}
+
+function toggleManualItem(head) {
+  const item = head.closest('.manual-item');
+  if (!item) return;
+  item.classList.toggle('collapsed');
+  refreshManualSummaries();
+}
+
+function onManualInput(input) {
+  const item = input.closest('.manual-item');
+  if (item) refreshManualSummaries();
+  updateManualDupTip();
+  saveConfig();
 }
 
 function addManualItem() {
@@ -2242,17 +2465,24 @@ function addManualItem() {
   item.className = 'manual-item';
   item.id = 'manual-' + id;
   item.innerHTML = `
-    <div class="input-group">
-      <label>数据源</label>
-      <input type="text" class="source-input" placeholder="" maxlength="10" inputmode="numeric" pattern="[0-9]*" oninput="saveConfig()">
+    <div class="manual-item-head" onclick="toggleManualItem(this)">
+      <span class="manual-item-arrow">▼</span>
+      <span class="manual-item-summary"></span>
     </div>
-    <div class="input-group">
-      <label>胆</label>
-      <input type="text" class="dan-input" placeholder="" maxlength="1" inputmode="numeric" pattern="[0-9]*" oninput="saveConfig()">
+    <div class="manual-item-body">
+      <div class="input-group">
+        <label>数据源</label>
+        <input type="text" class="source-input" placeholder="" maxlength="10" inputmode="numeric" pattern="[0-9]*" oninput="onManualInput(this)">
+      </div>
+      <div class="input-group">
+        <label>胆</label>
+        <input type="text" class="dan-input" placeholder="" maxlength="1" inputmode="numeric" pattern="[0-9]*" oninput="onManualInput(this)">
+      </div>
     </div>
     <button class="delete-btn" onclick="deleteManualItem(${id})" title="删除">×</button>
   `;
   list.appendChild(item);
+  applyManualCollapsePolicy();
   updateManualGroupCount();
   saveConfig();
 }
@@ -2265,6 +2495,7 @@ function deleteManualItem(id) {
   if (document.querySelectorAll('.manual-item').length === 0) {
     addManualItem();
   }
+  applyManualCollapsePolicy();
   updateManualGroupCount();
   saveConfig();
 }
@@ -2374,8 +2605,24 @@ function collectImportSources(allowEmpty) {
   return { ok: true, sources: sources };
 }
 
+// 在「导入手动数据源」按钮上显示当前可导入的组数（6/7码 + 胆码合并去重）
+function updateImportButtonCount() {
+  const btn = document.getElementById('importManualBtn');
+  if (!btn) return;
+  const srcRes = collectImportSources(true);
+  const danRes = collectDanSources(true);
+  if (!srcRes.ok || !danRes.ok) {
+    btn.textContent = '导入手动数据源';
+    return;
+  }
+  const keys = new Set(buildFiveCodeCombos(srcRes.sources));
+  buildDanFiveCodes(danRes.sources).forEach(code => keys.add(code));
+  btn.textContent = keys.size > 0 ? '导入手动数据源（可导入 ' + keys.size + ' 组）' : '导入手动数据源';
+}
+
 // 实时预览转换结果（可折叠）
 function previewImportCodes() {
+  updateImportButtonCount();
   const summary = document.getElementById('importPreviewSummary');
   const listEl = document.getElementById('importPreviewList');
   const arrow = document.getElementById('importPreviewArrow');
@@ -2497,6 +2744,7 @@ function buildDanFiveCodes(dans) {
 
 // 实时预览胆码转换结果（可折叠）
 function previewDanCodes() {
+  updateImportButtonCount();
   const summary = document.getElementById('danPreviewSummary');
   const listEl = document.getElementById('danPreviewList');
   const arrow = document.getElementById('danPreviewArrow');
@@ -2588,6 +2836,7 @@ function importFiveCodesToManual() {
   }
 
   updateManualGroupCount();
+  applyManualCollapsePolicy();
   updateSimilarity('group');
   updateSimilarity('straight');
   saveConfig();
@@ -3038,13 +3287,14 @@ function generateNotesFromPool(pool, noteCount, posVariantFilter, zuSanLimits) {
     const src = eligible.length > 0 ? eligible : candidates;
     const firstCode = src[Math.floor(Math.random() * src.length)];
     commit(firstCode);
-    candidates = candidates.filter(c => c !== firstCode);
+    candidates = candidates.filter(c => c !== firstCode && !usedKeys.has(getGroupKey(c)));
   }
 
   // 后续注数：加权随机选号
   while (picked.length < noteCount && candidates.length > 0) {
     const eligibleIdx = [];
     for (let i = 0; i < candidates.length; i++) {
+      if (usedKeys.has(getGroupKey(candidates[i]))) continue;
       if (canPick(candidates[i])) eligibleIdx.push(i);
     }
     if (eligibleIdx.length === 0) break;
@@ -3323,236 +3573,147 @@ function generateFormat3Results() {
   }
 
   // 2. 四注/三注/两注：和五码五注相同的选号流程
-  // 先随机生成一个5位源码，用 generateNumberPool 生成聚焦号码池，再加权选号
+  // 四/三/两注：直接从000-999全局号码池筛选，不依赖五码来源
+  const globalPoolCache = {};
 
-  // 生成合格的5位源码（和五码五注一样的筛选逻辑）；need为该类型实际所需注数（四注4/三注3/两注2）
-  function generateQualifiedSource(existingSources, need) {
-    for (let attempt = 0; attempt < 300; attempt++) {
-      const candidate = generateRandom5DigitsRongcuo();
-      // 近期号码排除
-      if (!sourcePassesRecentFilter(candidate)) continue;
-      // 组间相似度控制
-      if (existingSources && sourceTooSimilar(candidate, existingSources)) continue;
-      if (quickFilterCheck(candidate) >= need) {
-        const pool = generateNumberPool(candidate, '', false);
-        // 过滤掉近期号码组选的池
-        const filteredPool = pool.filter(c => codePassesRecentFilter(c));
-        if (filteredPool.length >= need) {
-          return { source: candidate, pool: filteredPool };
-        }
-      }
+  function getGlobalPool(relaxLevel) {
+    const cacheKey = relaxLevel || 0;
+    if (globalPoolCache[cacheKey]) return globalPoolCache[cacheKey];
+
+    const allCodes = [];
+    for (let i = 0; i < 1000; i++) allCodes.push(String(i).padStart(3, '0'));
+
+    let pool = applyFilters(allCodes, false, undefined, relaxLevel || undefined);
+    // 第5级才放宽近期号码限制，其余级别仍排除近期组选
+    if (!relaxLevel || relaxLevel < 5) {
+      pool = pool.filter(c => codePassesRecentFilter(c));
     }
-    // 兜底：不检查quickFilter，直接生成
-    for (let attempt = 0; attempt < 100; attempt++) {
-      const candidate = generateRandom5DigitsRongcuo();
-      if (!sourcePassesRecentFilter(candidate)) continue;
-      if (existingSources && sourceTooSimilar(candidate, existingSources)) continue;
-      const pool = generateNumberPool(candidate, '', false);
-      const filteredPool = pool.filter(c => codePassesRecentFilter(c));
-      if (filteredPool.length >= 2) {
-        return { source: candidate, pool: filteredPool };
-      }
+    // 组三白名单在任何级别都生效
+    const zuSanAllow = getZuSanAllowSet();
+    if (zuSanAllow) {
+      pool = pool.filter(c => !isZuSanCode(c) || zuSanAllow.has(c));
     }
-    return null;
+    globalPoolCache[cacheKey] = pool;
+    return pool;
   }
 
-  // 池不足时放宽筛选，补齐到指定注数（仅用于格式三的四注/三注/两注）
-  function fillNotesToCount(source, notes, noteCount, zuSanBudget) {
+  // 严格注优先保留，不够时按优先级从全局放宽池补差
+  function fillGlobalNotes(notes, noteCount) {
     if (notes.length >= noteCount) return notes;
-
     const usedKeys = new Set(notes.map(n => getGroupKey(n)));
     const groupZsCount = () => notes.filter(n => isZuSanCode(n)).length;
 
     const tryFill = (codes) => {
-      const candidates = codes.filter(c => {
-        if (usedKeys.has(getGroupKey(c))) return false;
-        if (!zuSanBudget || !isZuSanCode(c)) return true;
-        if (groupZsCount() >= ZUSAN_PER_GROUP_LIMIT) return false;
-        return zuSanBudget.remaining > 0;
-      });
+      const candidates = [...codes];
       while (notes.length < noteCount && candidates.length > 0) {
         const idx = Math.floor(Math.random() * candidates.length);
         const code = candidates[idx];
+        candidates.splice(idx, 1);
+        if (usedKeys.has(getGroupKey(code))) continue;
+        if (isZuSanCode(code)) {
+          if (groupZsCount() >= ZUSAN_PER_GROUP_LIMIT) continue;
+          if (extraZsBudget.remaining - groupZsCount() <= 0) continue;
+        }
         notes.push(code);
         usedKeys.add(getGroupKey(code));
-        if (zuSanBudget && isZuSanCode(code)) zuSanBudget.remaining--;
-        candidates.splice(idx, 1);
       }
     };
 
-    // 逐级放宽：1 位置杀号 → 2 和尾 → 3 断组 → 4 胆码 → 5 其他（补足阶段始终去豹子）
-    for (let level = 1; level <= 5; level++) {
-      if (notes.length >= noteCount) break;
-      tryFill(generateNumberPool(source, '', false, level));
+    for (let level = 1; level <= 5 && notes.length < noteCount; level++) {
+      tryFill(getGlobalPool(level));
     }
 
-    // 仍不足：直接用源码的全部排列（忽略所有条件，但去掉豹子，且遵守组三白名单）
+    // 最终兜底：忽略条件，但去豹子并遵守组三白名单
     if (notes.length < noteCount) {
-      const zsAllow = getZuSanAllowSet();
-      let fallbackCodes = generateAll3DigitCodes(source).filter(c => !isLeopardCode(c));
-      if (zsAllow) {
-        fallbackCodes = fallbackCodes.filter(c => !isZuSanCode(c) || zsAllow.has(c));
+      let fallbackCodes = [];
+      for (let i = 0; i < 1000; i++) {
+        const code = String(i).padStart(3, '0');
+        if (!isLeopardCode(code)) fallbackCodes.push(code);
+      }
+      const zuSanAllow = getZuSanAllowSet();
+      if (zuSanAllow) {
+        fallbackCodes = fallbackCodes.filter(c => !isZuSanCode(c) || zuSanAllow.has(c));
       }
       tryFill(fallbackCodes);
     }
     return notes;
   }
 
-  // 严格条件生成一组号码，并标记其中被放宽补齐的注（组选键）
-  function buildStrictGroupData(candidate, noteCount) {
-    const baseNotes = generateNotesFromPool(candidate.pool, noteCount, posVariantFilter, extraZsBudget);
-    const filledNotes = fillNotesToCount(candidate.source, baseNotes, noteCount, extraZsBudget);
-    const baseKeys = new Set(baseNotes.map(n => getGroupKey(n)));
+  function buildGlobalGroupData(noteCount, generatedGroups) {
+    const strictPool = getGlobalPool(0);
+    let notes = [];
+    let strictComplete = false;
+
+    // 先尝试满足组间相似度；找不到时仍优先使用完整严格注，避免不必要补足
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const candidate = generateNotesFromPool(strictPool, noteCount, posVariantFilter, {
+        remaining: extraZsBudget.remaining
+      });
+      if (candidate.length > notes.length) notes = candidate;
+      if (candidate.length === noteCount && !notesTooSimilar(candidate, generatedGroups, 2)) {
+        notes = candidate;
+        strictComplete = true;
+        break;
+      }
+    }
+    if (!strictComplete) {
+      const candidate = generateNotesFromPool(strictPool, noteCount, posVariantFilter, {
+        remaining: extraZsBudget.remaining
+      });
+      if (candidate.length > notes.length) notes = candidate;
+      if (candidate.length === noteCount) {
+        notes = candidate;
+        strictComplete = true;
+      }
+    }
+
+    if (!strictComplete) fillGlobalNotes(notes, noteCount);
+    if (notes.length < noteCount) return null;
+
+    notes = arrangeByChain(notes, null, posVariantFilter);
+    const strictSet = new Set(strictPool);
     const relaxedKeys = [];
-    for (const n of filledNotes) {
-      const k = getGroupKey(n);
-      if (!baseKeys.has(k) && relaxedKeys.indexOf(k) === -1) relaxedKeys.push(k);
+    for (const n of notes) {
+      if (!strictSet.has(n)) {
+        const key = getGroupKey(n);
+        if (relaxedKeys.indexOf(key) === -1) relaxedKeys.push(key);
+      }
     }
-    return {
-      ...candidate,
-      notes: arrangeByChain(filledNotes, null, posVariantFilter),
-      relaxedKeys: relaxedKeys.length > 0 ? relaxedKeys : null
-    };
+
+    const zsCount = notes.filter(n => isZuSanCode(n)).length;
+    extraZsBudget.remaining = Math.max(0, extraZsBudget.remaining - zsCount);
+    return { notes, relaxedKeys: relaxedKeys.length > 0 ? relaxedKeys : null };
   }
 
-  // 四注组间相似度控制
-  if (fourCount > 0) {
-    const generatedSources = [];
+  function appendGlobalGroups(count, noteCount, type, typeName) {
+    if (count <= 0) return;
     const generatedGroups = [];
-    for (let i = 0; i < fourCount; i++) {
-      let sourceData = null;
-      for (let attempt = 0; attempt < 50; attempt++) {
-        const candidate = generateQualifiedSource(generatedSources, 4);
-        if (!candidate) continue;
-        const baseNotes = generateNotesFromPool(candidate.pool, 4, posVariantFilter, { remaining: extraZsBudget.remaining });
-        // 组间号码相似度检查：只用池内正常选出的注判定，补齐的注不参与否决
-        if (!notesTooSimilar(baseNotes, generatedGroups, 2)) {
-          sourceData = buildStrictGroupData(candidate, 4);
-          break;
-        }
-      }
-      // 兜底：直接生成
-      if (!sourceData) {
-        const candidate = generateQualifiedSource(generatedSources, 4);
-        if (candidate) {
-          sourceData = buildStrictGroupData(candidate, 4);
-        }
-      }
-      // 条件过严导致数量不足：逐级放宽补足
-      if (!sourceData) {
-        const g = generateRelaxedNotesGroup(4, generatedSources, generatedGroups, extraZsBudget);
-        if (g) {
-          sourceData = { source: g.source, notes: g.notes, relaxedKeys: computeRelaxedKeys(g.source, g.notes) };
-        }
-      }
-      if (!sourceData) {
+    for (let i = 0; i < count; i++) {
+      const groupData = buildGlobalGroupData(noteCount, generatedGroups);
+      if (!groupData) {
         alert('自动补足失败，请检查筛选条件');
         break;
       }
-      generatedSources.push(sourceData.source);
-      generatedGroups.push(sourceData.notes);
+      generatedGroups.push(groupData.notes);
       results.push({
         serial: serial++,
-        type: 'four',
-        typeName: '四注',
-        codes: sourceData.notes,
-        relaxedKeys: sourceData.relaxedKeys || null,
-        text: qihao + '期：' + sourceData.notes.join(' ')
+        type: type,
+        typeName: typeName,
+        codes: groupData.notes,
+        relaxedKeys: groupData.relaxedKeys,
+        text: qihao + '期：' + groupData.notes.join(' ')
       });
     }
   }
 
-  // 三注组间相似度控制
-  if (threeCount > 0) {
-    const generatedSources = [];
-    const generatedGroups = [];
-    for (let i = 0; i < threeCount; i++) {
-      let sourceData = null;
-      for (let attempt = 0; attempt < 50; attempt++) {
-        const candidate = generateQualifiedSource(generatedSources, 3);
-        if (!candidate) continue;
-        const baseNotes = generateNotesFromPool(candidate.pool, 3, posVariantFilter, { remaining: extraZsBudget.remaining });
-        // 补齐的注不参与相似度否决
-        if (!notesTooSimilar(baseNotes, generatedGroups, 2)) {
-          sourceData = buildStrictGroupData(candidate, 3);
-          break;
-        }
-      }
-      if (!sourceData) {
-        const candidate = generateQualifiedSource(generatedSources, 3);
-        if (candidate) {
-          sourceData = buildStrictGroupData(candidate, 3);
-        }
-      }
-      // 条件过严导致数量不足：逐级放宽补足
-      if (!sourceData) {
-        const g = generateRelaxedNotesGroup(3, generatedSources, generatedGroups, extraZsBudget);
-        if (g) {
-          sourceData = { source: g.source, notes: g.notes, relaxedKeys: computeRelaxedKeys(g.source, g.notes) };
-        }
-      }
-      if (!sourceData) {
-        alert('自动补足失败，请检查筛选条件');
-        break;
-      }
-      generatedSources.push(sourceData.source);
-      generatedGroups.push(sourceData.notes);
-      results.push({
-        serial: serial++,
-        type: 'three',
-        typeName: '三注',
-        codes: sourceData.notes,
-        relaxedKeys: sourceData.relaxedKeys || null,
-        text: qihao + '期：' + sourceData.notes.join(' ')
-      });
-    }
-  }
+  // 四注：直接从1000注全局筛选池生成
+  appendGlobalGroups(fourCount, 4, 'four', '四注');
 
-  // 两注组间相似度控制
-  if (twoCount > 0) {
-    const generatedSources = [];
-    const generatedGroups = [];
-    for (let i = 0; i < twoCount; i++) {
-      let sourceData = null;
-      for (let attempt = 0; attempt < 50; attempt++) {
-        const candidate = generateQualifiedSource(generatedSources, 2);
-        if (!candidate) continue;
-        const baseNotes = generateNotesFromPool(candidate.pool, 2, posVariantFilter, { remaining: extraZsBudget.remaining });
-        // 两注只有2注，阈值取2：两注全部重复才算太相似（原为1，过严）
-        if (!notesTooSimilar(baseNotes, generatedGroups, 2)) {
-          sourceData = buildStrictGroupData(candidate, 2);
-          break;
-        }
-      }
-      if (!sourceData) {
-        const candidate = generateQualifiedSource(generatedSources, 2);
-        if (candidate) {
-          sourceData = buildStrictGroupData(candidate, 2);
-        }
-      }
-      // 条件过严导致数量不足：逐级放宽补足
-      if (!sourceData) {
-        const g = generateRelaxedNotesGroup(2, generatedSources, generatedGroups, extraZsBudget);
-        if (g) {
-          sourceData = { source: g.source, notes: g.notes, relaxedKeys: computeRelaxedKeys(g.source, g.notes) };
-        }
-      }
-      if (!sourceData) {
-        alert('自动补足失败，请检查筛选条件');
-        break;
-      }
-      generatedSources.push(sourceData.source);
-      generatedGroups.push(sourceData.notes);
-      results.push({
-        serial: serial++,
-        type: 'two',
-        typeName: '两注',
-        codes: sourceData.notes,
-        relaxedKeys: sourceData.relaxedKeys || null,
-        text: qihao + '期：' + sourceData.notes.join(' ')
-      });
-    }
-  }
+  // 三注：直接从1000注全局筛选池生成
+  appendGlobalGroups(threeCount, 3, 'three', '三注');
+
+  // 两注：直接从1000注全局筛选池生成
+  appendGlobalGroups(twoCount, 2, 'two', '两注');
 
   return results;
 }
@@ -5228,6 +5389,11 @@ function updateRecentSchemeUI() {
   const tabB = document.getElementById('recentTabB');
   const boxA = document.getElementById('recentSchemeA');
   const boxB = document.getElementById('recentSchemeB');
+  // 标题字体颜色跟随当前方案：福=蓝，体=绿
+  const title = document.getElementById('cond7Title');
+  if (title) {
+    title.style.color = activeRecentScheme === 'A' ? '#1890ff' : '#52c41a';
+  }
   // 同步更新方案显示按钮
   const schemeBtn = document.getElementById('schemeDisplayBtn');
   if (tabA && tabB) {
@@ -5475,49 +5641,6 @@ function pickRelaxedFiveCode(needPool, existingSources) {
       const pool = generateNumberPool(source, '', false, level);
       const usable = level >= 5 ? pool : pool.filter(c => codePassesRecentFilter(c));
       if (usable.length >= need) return { source: source, pool: usable, level: level };
-    }
-  }
-  return null;
-}
-
-// 生成补足用的整组号码（四/三/两注），按同一优先级放宽
-function generateRelaxedNotesGroup(noteCount, existingSources, existingGroups, zuSanBudget) {
-  for (let level = 1; level <= 5; level++) {
-    const attempts = level >= 5 ? 500 : 300;
-    for (let attempt = 0; attempt < attempts; attempt++) {
-      const source = level >= 5 ? generateRandom5Digits() : generateRandom5DigitsRongcuo();
-      if (level < 5) {
-        if (!sourcePassesRecentFilter(source)) continue;
-        if (existingSources && existingSources.length > 0 && sourceTooSimilar(source, existingSources)) continue;
-      }
-      const pool = generateNumberPool(source, '', false, level);
-      const usable = level >= 5 ? pool : pool.filter(c => codePassesRecentFilter(c));
-      if (usable.length < noteCount) continue;
-
-      const candidates = [...usable];
-      shuffle(candidates);
-      const notes = [];
-      const usedKeys = new Set();
-      let zsCount = 0;
-      for (const c of candidates) {
-        if (notes.length >= noteCount) break;
-        const key = getGroupKey(c);
-        if (usedKeys.has(key)) continue;
-        const isZs = isZuSanCode(c);
-        if (isZs && zuSanBudget) {
-          if (zsCount >= ZUSAN_PER_GROUP_LIMIT) continue;
-          if (zuSanBudget.remaining - zsCount <= 0) continue;
-        }
-        usedKeys.add(key);
-        notes.push(c);
-        if (isZs) zsCount++;
-      }
-      if (notes.length < noteCount) continue;
-      if (level < 5 && existingGroups && existingGroups.length > 0 && notesTooSimilar(notes, existingGroups, 2)) continue;
-
-      if (zuSanBudget) zuSanBudget.remaining -= zsCount;
-      arrangeByChain(notes, null);
-      return { source: source, notes: notes, level: level };
     }
   }
   return null;
@@ -6000,18 +6123,25 @@ function loadConfig() {
         el.className = 'manual-item';
         el.id = 'manual-' + id;
         el.innerHTML = `
-          <div class="input-group">
-            <label>数据源</label>
-            <input type="text" class="source-input" placeholder="" maxlength="10" inputmode="numeric" pattern="[0-9]*" value="${item.source || ''}" oninput="saveConfig()">
+          <div class="manual-item-head" onclick="toggleManualItem(this)">
+            <span class="manual-item-arrow">▼</span>
+            <span class="manual-item-summary"></span>
           </div>
-          <div class="input-group">
-            <label>胆</label>
-            <input type="text" class="dan-input" placeholder="" maxlength="1" inputmode="numeric" pattern="[0-9]*" value="${item.dan || ''}" oninput="saveConfig()">
+          <div class="manual-item-body">
+            <div class="input-group">
+              <label>数据源</label>
+              <input type="text" class="source-input" placeholder="" maxlength="10" inputmode="numeric" pattern="[0-9]*" value="${item.source || ''}" oninput="onManualInput(this)">
+            </div>
+            <div class="input-group">
+              <label>胆</label>
+              <input type="text" class="dan-input" placeholder="" maxlength="1" inputmode="numeric" pattern="[0-9]*" value="${item.dan || ''}" oninput="onManualInput(this)">
+            </div>
           </div>
           <button class="delete-btn" onclick="deleteManualItem(${id})" title="删除">×</button>
         `;
         list.appendChild(el);
       }
+      applyManualCollapsePolicy();
     } else {
       addManualItem();
     }
