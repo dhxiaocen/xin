@@ -2324,8 +2324,12 @@ function updateManualGroupCount() {
   updateManualDupTip();
 }
 
-// 检测手动录入区重复的数据源（按号码集合比较，忽略顺序），提示重复组数
-function updateManualDupTip() {
+// 检测手动录入区重复的数据源（按号码集合比较，忽略顺序）+ 非 5 位
+// 用法：
+//   updateManualDupTip()                   → 完整检查（重复 + 非5位），结构性变更时用
+//   updateManualDupTip({ skipLen: true })  → 只检查重复，实时输入时用，避免写一半就被提示
+function updateManualDupTip(opts = {}) {
+  const { skipLen = false } = opts;
   const tip = document.getElementById('manualDupTip');
   if (!tip) return;
 
@@ -2342,20 +2346,22 @@ function updateManualDupTip() {
   });
   const dups = Array.from(counts.values()).filter(v => v.count > 1);
 
-  // 2) 数据源不足 5 位（空白不算）
-  const shortIdx = [];
-  rawList.forEach((raw, i) => {
-    if (raw && raw.length < 5) shortIdx.push(i + 1);
-  });
+  // 2) 数据源非 5 位（空白不算；跳过模式下不检测，避免打断手写）
+  const badLen = [];
+  if (!skipLen) {
+    rawList.forEach((raw, i) => {
+      if (raw && raw.length !== 5) badLen.push({ idx: i + 1, len: raw.length });
+    });
+  }
 
   const msgs = [];
   if (dups.length > 0) {
     const totalGroups = dups.reduce((sum, v) => sum + v.count, 0);
-    msgs.push('⚠ 重复数据源 ' + dups.length + ' 个（共 ' + totalGroups + ' 组）：' +
+    msgs.push('⚠ 重复五码 ' + dups.length + ' 个（共 ' + totalGroups + ' 组）：' +
       dups.map(v => v.display + ' ×' + v.count).join('、'));
   }
-  if (shortIdx.length > 0) {
-    msgs.push('⚠ 数据源不足 5 位：第 ' + shortIdx.join('、') + ' 组');
+  if (badLen.length > 0) {
+    msgs.push('⚠ 数据源应为 5 位：' + badLen.map(v => '第 ' + v.idx + ' 组（当前 ' + v.len + ' 位）').join('、'));
   }
 
   if (msgs.length === 0) {
@@ -2486,7 +2492,8 @@ function toggleManualItem(head) {
 function onManualInput(input) {
   const item = input.closest('.manual-item');
   if (item) refreshManualSummaries();
-  updateManualDupTip();
+  // 实时输入时只做重复检测，非5位只在结构性变更时提示（避免写一半被打扰）
+  updateManualDupTip({ skipLen: true });
   saveConfig();
 }
 
@@ -3751,7 +3758,29 @@ function generateFormat3Results() {
   return results;
 }
 
+// 扫描手动录入区中"已填写但长度 ≠ 5"的数据源组号
+// 返回 badLenGroups 数组（为空表示全部合规）；非空时 alert 并中止
+function _checkManualSourceLen() {
+  const manualItems = document.querySelectorAll('.manual-item');
+  let filledCount = 0;
+  const badLenGroups = [];
+  for (const item of manualItems) {
+    const source = item.querySelector('.source-input').value.trim();
+    if (source === '') continue;
+    filledCount++;
+    if (source.length !== 5) badLenGroups.push(filledCount);
+  }
+  if (badLenGroups.length > 0) {
+    alert('当前数据源存在大于或小于5的五码，请检查为第 ' + badLenGroups.join('、') + ' 组');
+    return true; // 有问题
+  }
+  return false;
+}
+
 function generateAllResults() {
+  // 所有模式（数据修改 / 格式三 / 普通）统一先检查数据源长度
+  if (_checkManualSourceLen()) return;
+
   // 数据修改模式：只生成数据修改内容
   if (isDmEnabled()) {
     const dmResults = generateDataModification();
@@ -3775,11 +3804,13 @@ function generateAllResults() {
   const manualList = [];
   const manualItems = document.querySelectorAll('.manual-item');
 
+  let filledCount = 0;
   for (const item of manualItems) {
     const source = item.querySelector('.source-input').value.trim();
     const dan = item.querySelector('.dan-input').value.trim();
 
     if (source === '') continue;
+    filledCount++;
 
     const srcValid = validateSource(source);
     if (!srcValid.valid) {
@@ -3951,6 +3982,11 @@ function generateResultsFromList(sourceList) {
   if (maxGroupCount === 0 && groupPercent > 0) maxGroupCount = 1;
   if (maxStraightCount === 0 && straightPercent > 0) maxStraightCount = 1;
 
+  // 组三胆码全转白名单：数据源里不含足够胆码（少于 2 个不同胆码数字）时，该组直接排除组三
+  const zsAllowParsed = parseZuSanAllowDigits();
+  const zsAllowActive = getZuSanAllowSet() !== null;
+  const zsAllowDigitSet = zsAllowParsed.state === 'ok' ? new Set(zsAllowParsed.digits) : null;
+
   const allPools = [];
   for (const item of sourceList) {
     let pool;
@@ -3967,7 +4003,17 @@ function generateResultsFromList(sourceList) {
       alert(diagnosePool(item.source, item.dan, item.isRandom));
       return;
     }
-    allPools.push({ ...item, pool });
+    // 白名单生效时：数据源中的不同胆码数字不足 2 个 → 无法组成任何组三，直接排除组三
+    let noZuSan = false;
+    if (zsAllowActive) {
+      if (!zsAllowDigitSet) {
+        noZuSan = true;
+      } else {
+        const shared = new Set(item.source.split('').filter(d => zsAllowDigitSet.has(d))).size;
+        noZuSan = shared < 2;
+      }
+    }
+    allPools.push({ ...item, pool, noZuSan });
   }
 
   const result = new Array(allPools.length);
@@ -3979,6 +4025,8 @@ function generateResultsFromList(sourceList) {
   const posVariantFilter = buildPosVariantFilter();
 
   const generateOne = (item, targetZuSan) => {
+    // 数据源不含组三胆码 → 强制 0 注组三
+    if (item.noZuSan) targetZuSan = 0;
     const pool = [...item.pool];
     const allZuSan = pool.filter(c => isZuSanCode(c));
     const allZuLiu = pool.filter(c => !isZuSanCode(c) && !isLeopardCode(c));
@@ -4143,6 +4191,8 @@ function generateResultsFromList(sourceList) {
   };
 
   const isFeasible = (item, n) => {
+    // 数据源不含组三胆码 → 只能 0 注组三
+    if (item.noZuSan && n > 0) return false;
     const zs = item.pool.filter(c => isZuSanCode(c));
     const nzs = item.pool.filter(c => !isZuSanCode(c));
     const zsg = new Set(zs.map(c => getGroupKey(c))).size;
